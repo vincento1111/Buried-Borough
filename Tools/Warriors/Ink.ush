@@ -1,0 +1,33 @@
+// Scene colour before temporal AA, independent of the Slate and HUD layers.
+// Second differences cancel the steady depth change on a receding road.
+float2 uv=GetDefaultSceneTextureUV(Parameters,PPI_SceneDepth);
+float2 pixel=View.BufferSizeAndInvSize.zw;
+float width=clamp(View.ViewSizeAndInvSize.y/785.,1.,3.8);
+float2 dx=float2(width*pixel.x,0),dy=float2(0,width*pixel.y);
+float z=DepthIn.r;
+float4 nearby=float4(
+    SceneTextureLookup(uv-dx,PPI_SceneDepth,false).r,
+    SceneTextureLookup(uv+dx,PPI_SceneDepth,false).r,
+    SceneTextureLookup(uv-dy,PPI_SceneDepth,false).r,
+    SceneTextureLookup(uv+dy,PPI_SceneDepth,false).r);
+float nearest=min(z,min(min(nearby.x,nearby.y),min(nearby.z,nearby.w)));
+float2 change=abs(nearby.xz+nearby.yw-2.*z);
+float edge=smoothstep(.011,.043,max(change.x,change.y)/max(nearest,84.));
+float3 n=NormalIn.xyz;
+float3 nx=SceneTextureLookup(uv+dx,PPI_WorldNormal,false).xyz;
+float3 ny=SceneTextureLookup(uv+dy,PPI_WorldNormal,false).xyz;
+float crease=smoothstep(.28,.92,1.-min(dot(n,nx),dot(n,ny)))*saturate(dot(n,n));
+float fog=1.-smoothstep(530.,2920.,nearest);
+float stroke=max(edge*(z<nearest+2.?.72:.93),crease*.46*fog)*fog;
+// Group nearby values into broad, softly broken planes. Preserve bright
+// emissive glints and the colour of the shafts of light in the square.
+float3 paint=max(0.,Lit.rgb);
+float y=dot(paint,float3(.213,.715,.072));
+float stops=log2(max(.0002,y))*1.28;
+float grouped=floor(stops)+smoothstep(.32,.68,frac(stops));
+float tone=exp2((grouped-stops)*.54);
+float shade=smoothstep(.016,.36,y);
+paint=paint*lerp(tone,1.,smoothstep(.57,2.,y))*lerp(float3(.84,.9,1.05),float3(1.055,1.012,.968),shade);
+paint+=float3(.002,.003,.006)*(1.-shade);
+float3 pigment=float3(.0025,.0031,.0065)+min(.026,y*.07)*float3(.40,.47,.59);
+return lerp(paint,pigment,stroke);

@@ -1,0 +1,16 @@
+.vs/
+*.sln
+*.suo
+*.VC.db
+**/Binaries/
+**/Intermediate/
+**/DerivedDataCache/
+**/Saved/
+**/.vs/
+**/Build/Receipts/
+**/Build/*/FileOpenOrder/*.log
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example

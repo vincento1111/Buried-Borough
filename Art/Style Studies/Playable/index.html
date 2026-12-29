@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The First Toll · Buried Borough</title>
+<style>
+:root{color-scheme:dark;--paper:#efe8d5;--sun:#eac18a;--dusk:#99a9ad;--rule:#384347}
+*{box-sizing:border-box}
+body{margin:0;color:var(--paper);background:#101618;font:16px/1.35 "Segoe UI",sans-serif}
+main{width:min(94vw,143vh,2080px);margin:clamp(16px,3.8vh,64px) auto}
+header,footer,.title,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding-bottom:13px;font-size:.74rem;letter-spacing:.16em;font-weight:650;text-transform:uppercase}
+a{color:inherit;text-decoration:none}
+a:hover,button:hover{color:var(--sun)}
+header span:before{content:"";display:inline-block;width:10px;height:10px;background:#d04c33;transform:rotate(45deg);margin:0 15px 1px 3px}
+h1{font:normal clamp(32px,3.3vw,60px)/1.07 Georgia,serif;letter-spacing:-.03em;margin:0}
+.title{padding:clamp(13px,2.4vh,30px) 0}
+nav{gap:4px}
+button{color:var(--paper);font:600 clamp(14px,1vw,18px) "Segoe UI",sans-serif;cursor:pointer;background:transparent;border:1px solid var(--rule);padding:.6em 1.15em}
+button[aria-pressed=true]{color:#11191b;background:var(--paper);border-color:var(--paper)}
+:focus-visible,#compare:focus-within{outline:2px solid var(--sun);outline-offset:3px}
+video,#compare{width:100%;aspect-ratio:16/9;background:#080b0c;display:block}
+[hidden]{display:none!important}
+#compare{position:relative;overflow:hidden;--wipe:50%;isolation:isolate}
+#compare img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%}
+#painting{clip-path:inset(0 calc(100% - var(--wipe)) 0 0)}
+input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#seam{position:absolute;top:0;bottom:0;background:ivory;width:2px;left:var(--wipe);transform:translateX(-1px);box-shadow:0 0 6px #10161899}
+#seam:after{content:"‹ ›";width:2em;height:2em;line-height:1.75;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;background:#141b1dd9;color:var(--paper);border:1px solid var(--paper);border-radius:50%;font-size:20px}
+.tag{position:absolute;top:14px;background:#0c1416d6;color:var(--paper);padding:6px 12px;font-size:clamp(11px,1vw,16px);font-weight:600;letter-spacing:.05em}
+.left{left:14px}.right{right:14px}
+footer{padding-top:16px;color:var(--dusk);font-size:clamp(14px,1vw,18px)}
+footer a{color:var(--sun)}
+@media(max-width:680px){main{margin-top:19px;width:94vw}.title{padding:18px 0}header{font-size:.64rem}.tag{top:6px;padding:4px 8px}.left{left:6px}.right{right:6px}}
+</style>
+</head>
+<body>
+<main>
+<header><span>Buried Borough</span><a href="../index.html">Art studies &#8599;</a></header>
+<div class="title">
+  <h1>The First Toll</h1>
+  <nav aria-label="View">
+    <button id="motion" aria-pressed="true" aria-controls="film">In motion</button>
+    <button id="still" aria-pressed="false" aria-controls="compare">Painting vs. game</button>
+  </nav>
+</div>
+<video id="film" aria-label="The Road Duelist fights the Bell Hound in the flooded street. Silent gameplay capture." controls loop playsinline muted preload="metadata" poster="FirstToll.png" src="FirstToll.mp4"></video>
+<div id="compare" hidden>
+  <img src="FirstToll.png" alt="The starting view in the Unreal build">
+  <img id="painting" src="../F%20-%20The%20first%20toll.png" alt="The original painting with the Duelist on the left and Bell Hound on the right">
+  <span class="tag left">Painting</span><span class="tag right">Unreal</span>
+  <span id="seam" aria-hidden="true"></span>
+  <input type="range" min="0" max="100" value="50" id="wipe" aria-label="Percentage of the original painting visible">
+</div>
+<footer><span id="note">Nine seconds from the playable build · Scripted inputs · Silent</span><a id="file" href="FirstToll.mp4">Open video &#8599;</a></footer>
+</main>
+<script>
+const byId=id=>document.getElementById(id);
+const film=byId('film'), compare=byId('compare'), wipe=byId('wipe');
+let resume=false;
+function view(still){
+  if (still===film.hidden) return;
+  if (still) {resume=!film.paused;film.pause()}
+  film.hidden=still;compare.hidden=!still;
+  byId('motion').setAttribute('aria-pressed',String(!still));
+  byId('still').setAttribute('aria-pressed',String(still));
+  byId('note').textContent=still?'Drag the divider or use the arrow keys to compare the opening views.':'Nine seconds from the playable build · Scripted inputs · Silent';
+  byId('file').textContent=still?'Full game frame ↗':'Open video ↗';
+  byId('file').href=still?'FirstToll.png':'FirstToll.mp4';
+  if(still)wipe.focus({preventScroll:true});
+  else if(resume)film.play().catch(()=>{});
+}
+function slide(){
+  compare.style.setProperty('--wipe',wipe.value+'%');
+  document.querySelector('.left').hidden=Number(wipe.value)<19;
+  document.querySelector('.right').hidden=Number(wipe.value)>81;
+}
+byId('motion').onclick=()=>view(false);
+byId('still').onclick=()=>view(true);
+wipe.oninput=slide;
+slide();
+if(location.hash==='#compare')view(true);
+</script>
+</body>
+</html>
