@@ -1,5 +1,7 @@
 # Buried Borough
 
+See the [lore and world guide](Lore.md) for the royal city, monthly tax, mob loans and ascending dungeon. The play instructions below describe the current prototypes.
+
 Open [The First Toll](Play%20First%20Toll.cmd) to fight the Bell Hound as the Road Duelist in the flooded street. See the [controls and build notes](Art/Style%20Studies/The%20First%20Toll.md) or [watch a short gameplay capture](Art/Style%20Studies/Playable/FirstToll.mp4). This encounter uses its own build and settings.
 
 Double-click **Play Borough.cmd** or its desktop shortcut to start in fullscreen. Use **Alt+Enter** to toggle windowed mode and **Alt+F4** to quit. The shortcut uses DirectX 11 because the DirectX 12 renderer sometimes stalled during offscreen startup on the test PC. To try DirectX 12, run `& '.\Play Borough.cmd' dx12` from PowerShell.
