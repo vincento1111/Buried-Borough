@@ -8,6 +8,8 @@ looknames=['Warden','Veil','Hunter','Oracle','Duelist','Wayfarer','Study']
 props={'sword','bow','shield','hammer','axe','nock_a','nock_b','blade','blade_end'}
 def owner(w):
     return max(w,key=w.get)
+exec((src/'BareHands.py').read_text(encoding='utf-8-sig'))
+exec((src/'Visage.py').read_text(encoding='utf-8-sig'))
 
 def prune(keep):
     # Cut covered polygons from the figure, including the previous outfits' skin
@@ -29,9 +31,16 @@ def prune(keep):
             uv.extend(coords[offset:offset+len(f)])
         offset+=len(f)
     vertices=points;weights=groups;coords=uv;caps=hard;faces=poly;indices=cols
+    if tint_at:
+        mapped={seen[i]:value for i,value in tint_at.items() if i in seen}
+        tint_at.clear()
+        tint_at.update(mapped)
 
 def dress_look(k):
     global prop_start,anatomy_end,skin_end
+    pattern_pieces.clear()
+    hand_targets.clear()
+    tint_at.clear()
     dress()
     if k!=6:
         def exposed(j,f,col):
@@ -53,31 +62,36 @@ def dress_look(k):
             if k==2 and z<121 and not owner(weights[i]).startswith(('arm','fore')):
                 tuck=ease((121-z)/10)
                 vertices[i]=(x*(1.-.07*tuck),y*(1.-.16*tuck),z)
+    refine_face()
     skin_end=len(vertices)
-    eyes()
-    brows(BVHTree.FromPolygons(posed,bodyfaces))
+    features()
+    body_surface=BVHTree.FromPolygons(posed,bodyfaces)
     anatomy_end=len(vertices)
     figure_faces=len(faces)
     if k<6:
-        foundation(k)
+        if k==4:fitting('Trousers and boots',foundation,k)
+        else:foundation(k)
         # Tuck the upper panels under the belt, including their decorative piping.
         for i,(x,y,z) in enumerate(vertices):
             if i>=anatomy_end and z>86:
                 u=1.-.113*ease((z-86)/12)
                 vertices[i]=(x*u,y*u,z)
-        limbs(k)
+        limbs(k,skinform=body_surface)
         if k==2:
             loft(hide,torso,[(99,18.3,12.1),(105,17.4,12.0),(111,17.5,12),(115,17.8,12.2)],18)
         if k==5:wayfarer(False)
-        elif k==4:duelist(lambda *_:None,bust,False)
+        elif k==4:roadcoat()
         else:
             body(k,bust,False)
             weapons(k)
+        count_before_prune=len(vertices)
         prune(lambda j,f,col:j<figure_faces or col not in (skin2,skin,tan))
+        if k==4:assert count_before_prune==len(vertices), 'A garment vertex range has changed'
         # Fill the little gap between shirt and neck on a deep nod.
         if k==5:
             loft(wheat,torso,[(145,11.8,9.3),(149,9.55,8.2),(151,7.8,7.3)],18)
     else:duelgear()
+    if k>=5:bare_hands()
     arsenal()
     # Restrict the anatomical mask to the contiguous head and skin generated first.
     if k<6:
@@ -89,9 +103,11 @@ def dress_look(k):
         x,y,z=p
         if owner(w) in (P,'spine',C,'drape'):x*=.973
         vertices[i]=(x,y,z)
+    athletic_fit(tailored=k==4)
 
 def shapes(obj):
-    surface(obj)
+    surface(obj,painted=True)
+    detail_slot(obj)
     basis=obj.shape_key_add(name='Basis',from_mix=False)
     base=np.array(vertices,dtype='float64')
     x,y,z=base.T
@@ -144,7 +160,7 @@ def shapes(obj):
         if label=='Stout':sy-=3.32*belt*smooth(0,-10,y)
         if label=='Brawny':sy-=1.4*gauss(z,134,6)*smooth(-5,-11,y)
         side=np.sign(x)
-        upper=smooth(79,106,z)*smooth(154,144,z)
+        upper=smooth(85,106,z)*smooth(154,144,z)
         core=25-3*smooth(110,141,z)
         dx=side*shoulder*core*smooth(86,138,z)
         sx=np.where(arm,dx+(x-side*core)*limb*upper,sx)
@@ -164,65 +180,35 @@ def shapes(obj):
         add(label,base+delta)
     obj.data.update()
     assert len(obj.data.shape_keys.key_blocks)==7
-    if hand_targets and obj.name not in ('Fit_Wayfarer','Fit_Study'):
-        glove_shapes(obj)
+    glove_shapes(obj)
+    eye_shapes(base,add)
 
 def make_outfit(k):
     export('Fit_'+looknames[k],lambda:dress_look(k),player=True,finish_mesh=shapes)
+    if k==4:
+        # Selection sets for the editable .blend. Keep non-bone groups out
+        # of the runtime FBX so they never affect skeletal mesh import.
+        cache=src.parents[1]/'Borough'/'Saved'/'Tailoring'
+        cache.mkdir(exist_ok=True,parents=True)
+        (cache/'Pieces.json').write_text(json.dumps(dict(count=len(vertices),pieces=pattern_pieces)),encoding='utf-8')
 
 mode=sys.argv[-1]
+if mode=='Visage':
+    vertices=[];faces=[];indices=[];weights=[];palette=[];coords=[];caps=set()
+    dress()
+    refine_face()
+    exec((src/'FaceAtlas.py').read_text(encoding='utf-8-sig'))
 if mode in ('Sample','Study','All','Model'):make_outfit(6)
 if mode=='Hunter':make_outfit(2)
+if mode=='Duelist':make_outfit(4)
+if mode=='Wayfarer':make_outfit(5)
+if mode=='Bodies':
+    for idx in (0,1,2,3,5,6):make_outfit(idx)
 if mode in ('All','Model','Garments'):
     for idx in range(6):make_outfit(idx)
 elif mode=='Sample':make_outfit(5)
 
-def comb(style,rr,anchor):
-    # Draw strands on the same hairline as the swept style. Curls lift from
-    # staggered rows, while the tied style is swept toward one gathering point.
-    if style=='Curls':
-        for j in range(1,14):
-            count=round(34*cos(j/14*pi*.46))
-            for i in range(count):
-                t=tau*(i+random.uniform(-.24,.24)+.45*(j%2))/count
-                p=rr[j][round(72*t/tau)%72]
-                n=(p-anchor).normalized()
-                u=V((cos(t),sin(t),0)).normalized()
-                up=n.cross(u).normalized()
-                size=(.49+.54*ease((j-1)/5))*random.uniform(.9,1.22)
-                center=p+n*size*.44
-                seq=[];rs=[]
-                for b in range(9):
-                    a=b/8*tau*1.22+t*3
-                    seq.append(center+size*(.56*cos(a)*u+.53*sin(a)*up+n*(b/8-.5)*.8))
-                    rs.append(size*(.53-.36*ease((b-5)/3)))
-                original_path(random.choice([midlock,darklock,darklock,warm]),H,seq,rs,6)
-    if style=='Knot':
-        for i in range(55):
-            t=tau*i/55
-            pts=[];size=[]
-            for j in range(14):
-                a=t+sin(t)*.43*sin(j*pi/14)
-                p=rr[j][round(a/tau*72)%72]
-                p=p+(p-anchor).normalized()*(.28+sin(7*t)*.11+.18*sin(pi*j/14))
-                pulled=V((3.5*sin(t),4.45-3*cos(t),176.4+.98*cos(t)))
-                q=p.lerp(pulled,ease((j-5)/8))
-                pts.append(q);size.append(.12+.46*ease(j/3))
-            original_path(random.choice([darklock,darklock,midlock]),H,pts,size,7)
-            if i%3==0:
-                original_path(warm,H,[p+(p-anchor).normalized()*.49 for p in pts[2:]],.105,5)
-        ball(darklock,H,(0,4.7,178.1),(5.4,5.25,4.84),20)
-        ring(brass,H,(0,4.4,175.8),(1,0,0),(0,1,0),4.49,.62,28)
-        for i in range(25):
-            t=tau*i/25
-            pp=[]
-            for j in range(13):
-                a=pi*(j/13-.46);k=t+a*.56
-                pp.append((5.38*cos(a)*sin(k),4.7-5.22*cos(a)*cos(k),178.5+4.91*sin(a)))
-            original_path(random.choice([warm,darklock,midlock]),H,pp,.64,7)
-        for d in (-1,1):
-            path(midlock,H,[(d*5,-8,173),(d*7,-7,169),(d*7.2,-6.8,165),
-                (d*7.6,-7.6,161),(d*7,-7.9,158-d)],(.65,.65,.49,.32,.045))
+exec((src/'Groom.py').read_text(encoding='utf-8-sig'))
 
 def piece(name,fn,k=None):
     def make():
@@ -233,10 +219,12 @@ def piece(name,fn,k=None):
                 # Seat the mask over the new nose, leaving room below the chin.
                 vertices[i]=(x,y-1.42 if k!=4 else y-1.,z+(.88 if k!=4 else 1.33))
         prop_start=len(faces)
-    export(name,make,player=True)
+    export(name,make,player=True,finish_mesh=comb_motion if name.startswith('Locks_') else None)
+if mode=='Sweep':
+    piece('Locks_Sweep',lambda:hair_model('Sweep'))
 if mode in ('All','Model','Hair','Props'):
     for s in ('Sweep','Curls','Knot'):
-        piece('Locks_'+s,lambda:hair(s,False))
+        piece('Locks_'+s,lambda:hair_model(s))
 if mode in ('All','Model','Props'):
     for idx in range(5):
         piece('Cap_'+looknames[idx],lambda:head(idx) if idx<4 else hat(),idx)

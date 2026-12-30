@@ -13,5 +13,6 @@
 
 # Audio and source recordings
 *.wav filter=lfs diff=lfs merge=lfs -text
+*.mp3 filter=lfs diff=lfs merge=lfs -text
 *.pcm filter=lfs diff=lfs merge=lfs -text
 Tools/Foley/**/*.dat filter=lfs diff=lfs merge=lfs -text

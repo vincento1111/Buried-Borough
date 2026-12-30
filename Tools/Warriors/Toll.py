@@ -317,7 +317,7 @@ def duelistToll():
     for d,k in [(1,'l'),(-1,'r')]:
         # Diagonal ochre facing along each half of the cutaway coat.
         for side in (-1,1):
-            points=[(d*2,side*11,101),(d*6,side*11.54,114),(d*12,side*12.69,128),
+            points=[(d*2,side*10.31,101),(d*6,side*10.51,114),(d*12,side*12.69,128),
                     (d*15,side*11.29,140),(d*11,side*9.12,146)]
             path(hem,torso,points,[1,1.46,2,2.4,1.7])
             path(ochre,torso,[(x0+d*1.1,y+1.85*side,z) for x0,y,z in points],.43)
@@ -338,7 +338,7 @@ def duelistToll():
                     f=b/12
                     a=.82+f*2.17+(.47-.8*f)*t
                     r=1+t*.28+.058*sin(10*f-2*t)*t
-                    row.append((d*sin(a)*19.38*r,-cos(a)*15.9*r+t*1.6,
+                    row.append((d*sin(a)*(18.42+1.12*t)*r,-cos(a)*(13.1+3.03*t)*r+t*1.6,
                           99-t*(24+5*f+6*sin(f*4))+.78*sin(f*pi*12)*t))
                 grid.append(row)
             geom(petrol,coatweight,[p for row in grid for p in row],
@@ -346,15 +346,29 @@ def duelistToll():
             original_path(gold,coatweight,grid[-1],.61)
             original_path(ochre,coatweight,[r[0] for r in grid],.51)
         riding_tail()
-    for z,col,r,h in [(96,fold,20.49,8),(100,scarf,20.67,7),(105,leather,20.44,7.2),(108,hide,20.72,1.7),(102,ochre,20.83,.85)]:
-        band(col,torso,z,r,r*.79,h,n=21)
+    # Follow the taper above the iliac crest, roll the top edge back into
+    # the coat and gather a little fabric directly above the belt.
+    def gather(p,u,v,a):
+        fold=(.33*sin(8*a+.31*p.z)+.37*cos(1.69*p.z+1.5*u))*swell(p.z,111,3)
+        p.x+=u*fold
+        p.y+=v*fold
+    section(petrol,torso,[(105,15.46,10.36),(108,16.26,11.44),(110,16.84,11.96),
+        (113,16.1,11.38),(118,15.7,10.64),(122,15.46,10.18)],gather,44)
+    for cloth,rows in [
+        (fold,[(91,18.16,12.58),(92,19.41,13.85),(96,19.6,13.84),(99,18.96,13.27)]),
+        (scarf,[(95,18.51,13.26),(97,19.66,13.97),(100,19.25,13.59),(103,18.18,13.09)]),
+        (leather,[(101,18.42,12.88),(101.48,19.12,13.53),(104,18.34,13.01),(107.61,17.42,12.59),
+                  (108.4,17.18,12.39),(108.73,16.02,11.37)])]:
+        section(cloth,torso,rows,slices=48)
+    for z,rx,ry,col in [(101.85,19.15,13.62,ochre),(107.94,17.44,12.59,hide)]:
+        original_path(col,torso,[(rx*sin(i*tau/48),-ry*cos(i*tau/48),z+.21*cos(i*tau/24)) for i in range(49)],.33,7)
     for sign in (-1,1):
-        for i in range(-2,3):ball(gilt,torso,(i*5.2,sign*(15.8-i*i*.54),105),.64)
-        points=[(-6,sign*17,101),(-6,sign*17,109),(5,sign*17,109),(5,sign*17,101),(-6,sign*17,101)]
-        original_path(gold,torso,points,.84)
-    loft(leather,P,[(87,7,3.75),(88,8.64,4.4),(101,8.24,4.62),(103,6.44,3.64)],12,9,14)
-    loft(rust,P,[(94,8.98,5.11),(99,9.1,5.09),(104,7.3,4.55)],14,9,14)
-    ball(gold,P,(9,19.44,94.37),1.25)
+        for i in range(-2,3):ball(gilt,torso,(i*5.2,sign*(12.96-i*i*.58),105),.52)
+        points=[(-5,sign*13.9,101),(-5,sign*12.81,108.65),(4,sign*12.81,108.65),(4,sign*13.9,101),(-5,sign*13.9,101)]
+        original_path(gold,torso,points,.57)
+    loft(leather,P,[(87,6,2.77),(88,7.24,3.58),(101,7.18,3.57),(103,6.24,2.76)],12,9,12.4)
+    loft(rust,P,[(94,7.51,4.06),(99,7.83,4.23),(104,6.35,3.38)],14,9,12.4)
+    ball(gold,P,(9,16.55,94.37),.86)
     for i in range(3):
         rr=[]
         for dz,extra in [(-2.8,-1.44),(-1.92,-.26),(-.83,.38),(.37,.57),(1.29,.31),(2.21,-.37),(2.64,-1.09)]:
@@ -367,9 +381,12 @@ def duelistToll():
         rings(scarf if i!=1 else fold,C,rr)
     ball(scarf,C,(5.11,14,149),(6.4,6.25,5.73))
     bell('arm_r',(-23.66,0,130.75),(.19,0,.982),(0,1,0),19.6,11.38,False)
+    crossbelt(True)
+    stamp(C,(10.53,-10.51,142.58),(.29,-1,.3),2.52)
+    stamp(P,(9,16.56,94.37),(0,1,0),1.39)
     for d in (-1,1):
         # A pair of forked sash ends over the centre split of the tunic.
-        taper(scarf if d>0 else fold,P,[(d*2,15.8,99),(0,18,93),(d*4,20,78),
+        taper(scarf if d>0 else fold,P,[(d*2,13.53,99),(0,16,93),(d*4,20,78),
               (d*7,23,68),(d*13,23.5,53+d*4)],[1.56,4.2,3.54,3.6,.39],.21,(0,1,0))
     # A narrow, bright double-edged steel blade aligned with the actual sweep marker.
     key='sword'
@@ -385,5 +402,7 @@ def duelistToll():
     # Small vambrace buckler preserves the existing block and bash.
     ball(hide,'shield',(29,0,79),(2.42,7.52,8.24))
     ring(brass,'shield',(30,0,79),(0,1,0),(0,0,1),7.51,.91)
+    stamp('shield',(31.5,0,79),(1,0,0),4.47)
+    athletic_fit()
 if sys.argv[-1] in ('Hero','All','Model'):
     export('RoadDuelist',duelistToll,player=True,finish_mesh=glove_shapes)

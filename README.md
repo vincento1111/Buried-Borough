@@ -42,11 +42,19 @@ Stand in the Bell Market and press **V**. Click the arrows to pick a face, skin 
 
 Drag the character to turn, scroll to zoom, or use **F** to switch between portrait and full body. Keyboard controls use the up and down arrows to select a row and left and right to change the value. **Enter** or **V** saves the whole look. **Esc** restores the look you had when you opened the wardrobe.
 
+Changing the hairstyle or hair color brings the camera closer and slightly above eye level. Turn the head in profile to see the fine strands at the temples, then rotate to the back to see the layers at the nape.
+
+[Side sweep before and after](Art/Character%20Studies/Hair/HairCompare.png) · [Three angles](Art/Character%20Studies/Hair/HairProof.png) · [Topknot and short curls](Art/Character%20Studies/Hair/HairCuts.png)
+
 The four builds have the same reach, speed and combat attributes. Changing loadout with **1**, **2** or **3** still equips its starting outfit and keeps your chosen face, hair and build.
 
 [Wardrobe in the market](Art/Character%20Studies/Tailor%20-%20Wardrobe.png) · [Face and hair examples](Art/Character%20Studies/Tailor%20-%20Faces.png) · [Outfit comparison](Art/Character%20Studies/Tailor%20-%20Outfits.png)
 
 ## Inspect the character
+
+Press **1** to see the detailed Road Duelist in the regular demo. **Tab** once from that outfit switches to the bare-handed Wayfarer and keeps the sword. **2** equips the axe and **X** switches between axe and hammer. Try the dungeon walk and run while holding **C** to see the elbow absorb the stride. You can now zoom to 65 cm on every outfit.
+
+[Road Duelist front and back](Art/Character%20Studies/Road%20Duelist/Roadcoat.png) · [Bare hands and gloves](Art/Character%20Studies/Road%20Duelist/Grips.png)
 
 Press **7** for Base Form, an adult male wearing charcoal boxer briefs. In the market you can see his back and shoulders without equipment. Hold **C** while stationary to see him face the camera with his arms slightly spread. Walk or jump to test the joints. Release **C** to resume the usual camera. In the dungeon your weapon returns for combat. **Tab** cycles through all seven looks and saves your choice.
 
@@ -58,7 +66,7 @@ Hold **C** to orbit while standing or moving. Hold the right mouse button during
 | 02 | Ash Veil | Deep hood and split scarf |
 | 03 | Fen Hunter | Antler mask, furs and bone trim |
 | 04 | Tide Oracle | Brass halo and layered robes |
-| 05 | Road Duelist | Worn coat and feathered hat |
+| 05 | Road Duelist | Blue half-mantle, fluted shoulder plates, red silk scarf and swept sword guard |
 | 06 | Wayfarer | Linen shirt, rolled sleeves and a crossbody strap |
 | 07 | Base Form | Barefoot with fitted boxer briefs |
 
@@ -133,7 +141,7 @@ Run `Tools/Market/Surfaces.py` with NumPy to regenerate the color, roughness, me
 
 ## Background checks
 
-Run `& '.\Play Borough.cmd' market-preview` in PowerShell to take 11 offscreen 4K screenshots of the market, paving and dungeon encounter. The game exits automatically and saves the images in `E:\BoroughDemo\Wardrobe\Windows\Borough\Saved\Screenshots\Windows`. Repeating this command replaces the previous captures with the same filenames.
+Run `& '.\Play Borough.cmd' market-preview` in PowerShell to take 11 offscreen 4K screenshots of the market, paving and dungeon encounter. The game exits automatically and saves the images in `E:\BoroughDemo\Ink\Windows\Borough\Saved\Screenshots\Windows`. Repeating this command replaces the previous captures with the same filenames.
 
 `Tools/Warriors/Footwork.py` authors eight new clips for the shared skeleton. Run `Tools/Warriors/ImportFootwork.py` through the Unreal Python commandlet with legacy FBX import to update them. `Tools/CheckEditor.py` measures boot clearance, cycle continuity and dodge lean on the imported assets.
 
@@ -155,9 +163,9 @@ The character exporter and the game both read `Borough/Source/Borough/StrikeStep
 
 Run `Tools\Verify.ps1` from PowerShell to check the combat rules, build the project, exercise Unreal's Python editor API and simulate player input inside the game. Add `-Render` to test pausing and capture the market, three dungeon entrances, movement poses and settings menu under `Borough\Saved\Screenshots\WindowsEditor`. The checks run without controlling the desktop.
 
-For changes to the styled characters, regenerate the FBXs with `Tools\Warriors\Wardrobe.ps1 -Pass Garments` and `Tools\Warriors\Toll.ps1 -Pass Hero`. Then run `Tools\Warriors\Ink.ps1` to build the movement cycles and import the actors, animation and materials together. Use `-Pass Paint` for shader changes alone. The shared outline shader lives in `Tools/Warriors/Ink.ush`. The I key switches this camera effect during play.
+For changes to the styled characters, regenerate the FBXs with `Tools\Warriors\Wardrobe.ps1 -Pass Model` and `Tools\Warriors\Toll.ps1 -Pass Hero`. Use `Tools\Warriors\Wardrobe.ps1 -Pass Finish` to regenerate the Duelist's texture maps. Then run `Tools\Warriors\Ink.ps1` to build the movement cycles and import the actors, animation and materials together. Use `-Pass Paint` for Toll shader changes alone. The shared outline shader lives in `Tools/Warriors/Ink.ush`. The I key switches this camera effect during play.
 
-Run `Tools\Verify.ps1 -GaitTest` to measure both soles after Unreal blends the locomotion clips. For a packaged build use `Tools\CheckDemo.ps1 -GaitTest` or `-GaitPreview` with the same stage path you used to package. The preview also captures the Ranger's hands, the hints and a close view of the Duelist.
+Run `Tools\Verify.ps1 -GaitTest` to measure both soles, hand alignment, weapon travel, wrist bend and finger curl after Unreal blends the animation. For a packaged build use `Tools\CheckDemo.ps1 -GaitTest` or `-GaitPreview` with the same stage path you used to package. The preview captures the key guide and the characters walking, running, drawing a bow and gripping each weapon.
 
 The engine is installed at `D:\Epic Games\UE_5.7` and the local cache used by the scripts is at `D:\BoroughTools\DerivedDataCache`. For another installation, set `BOROUGH_UE` for the launcher or pass `-EngineRoot` to the verification script.
 

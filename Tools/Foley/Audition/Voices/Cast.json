@@ -1,0 +1,74 @@
+{
+  "E1": {
+    "take": "E1",
+    "voice_id": "voice_vc_e73ffe29789c_46cff0d9a19d47199fcf55ee538cdd97",
+    "direction": "Bark the demand with real force at a cornered intruder, hitting coin and bones hard. Then spin around and shout an urgent order to your crew.",
+    "lines": [
+      "Your coin or your bones!",
+      "Cut them off! Don't let them reach the bell!"
+    ]
+  },
+  "E2": {
+    "take": "E2b",
+    "voice_id": "voice_vc_e73ffe29789c_d1216ee0a762422cbe6b2b1986d463cb",
+    "direction": "One actor plays both lines in a single scene as a nobleman who commands the gate. Pleasant and sinister as he offers a polite choice, wait a moment, then turn and give a precise, measured order with cold authority. Keep the same restrained conversational tone and voice through both phrases. Very human, clear and unforced throughout.",
+    "lines": [
+      "Your coin or your bones!",
+      "Cut them off! Don't let them reach the bell!"
+    ]
+  },
+  "E3": {
+    "take": "E3c",
+    "voice_id": "voice_vc_e73ffe29789c_6b6210d1f3e849fe88f10077ea11df6b",
+    "direction": "A woman in her twenties playing a quick-witted highwaywoman addresses a traveler in a natural, light conversational voice. The first question is almost flirtatious, as if she's teasing a friend, smiling and playful with a light upward inflection. Then in that same clear feminine voice she calls out to her sisters to block the road. Quick, intimate and very human acting. Both lines spoken by the same woman.",
+    "lines": [
+      "Your coin or your bones!",
+      "Cut them off! Don't let them reach the bell!"
+    ]
+  },
+  "E4": {
+    "take": "E4",
+    "voice_id": "voice_vc_e73ffe29789c_1c955adce58b44f88b5483a2d1bb3785",
+    "direction": "Deliver a deadly calm, disdainful ultimatum with a slight pause before the alternative. The prey runs. Suddenly issue a fierce, ringing command to your soldiers.",
+    "lines": [
+      "Your coin or your bones!",
+      "Cut them off! Don't let them reach the bell!"
+    ]
+  },
+  "T1": {
+    "take": "T1",
+    "voice_id": "voice_vc_e73ffe29789c_cf9eec4e23c3463b9564b1883260dc0b",
+    "direction": "A shopkeeper greets a battered regular who has returned alive against the odds. Wry and teasing at first, then a sincere welcome. Later, quietly confide an old superstition in them. Give the last three words real weight.",
+    "lines": [
+      "Still breathing? Good. I've got something for you.",
+      "When that bell rings twice, don't look back."
+    ]
+  },
+  "T2": {
+    "take": "T2",
+    "voice_id": "voice_vc_e73ffe29789c_0cda9d735c484b0db75882920c315c30",
+    "direction": "A cheerful street vendor spots a regular. Call them over with a surprised question and a broad smile, pleased with what you have to offer. For the second line glance over a shoulder and make a protective, earnest warning.",
+    "lines": [
+      "Still breathing? Good. I've got something for you.",
+      "When that bell rings twice, don't look back."
+    ]
+  },
+  "T3": {
+    "take": "T3",
+    "voice_id": "voice_vc_e73ffe29789c_16c0d2b87dae45b9937ee1055cc6e3c6",
+    "direction": "A stall keeper recognizes a friend. Quick, teasing surprise gives way to delighted relief and an eager invitation. For the second line get closer and share a secret in a hushed, urgent voice.",
+    "lines": [
+      "Still breathing? Good. I've got something for you.",
+      "When that bell rings twice, don't look back."
+    ]
+  },
+  "T4": {
+    "take": "T4",
+    "voice_id": "voice_vc_e73ffe29789c_a0bef9d1e30c43f694f45af398591da5",
+    "direction": "A healer gently checks on someone she thought she had lost. A breath of relief, then a reassuring offer. Next, quietly warn them from bitter experience. The last three words are personal and very serious.",
+    "lines": [
+      "Still breathing? Good. I've got something for you.",
+      "When that bell rings twice, don't look back."
+    ]
+  }
+}

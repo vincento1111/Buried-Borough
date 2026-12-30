@@ -109,6 +109,39 @@ void BackMount(FCompactPose& Pose, FName Name, const FTransform& Mount, float We
     Pose[Item].BlendWith(Mount.GetRelativeTransform(Hand),Weight);
 }
 
+// The weapon, fingers and sweep markers share a grip frame. Resolve the elbow
+// against the desired wrist after layering, so legs can keep their full stride.
+void SeatHand(FCompactPose& Pose,FCompactPoseBoneIndex Item,const FTransform& Carry,
+              float Steady,float Contact,bool Upright)
+{
+    const auto Hand=Pose.GetParentBoneIndex(Item);
+    const auto Fore=Pose.GetParentBoneIndex(Hand);
+    const auto Arm=Pose.GetParentBoneIndex(Fore);
+    FTransform Parent=FTransform::Identity;
+    for (auto P=Pose.GetParentBoneIndex(Arm); Pose.IsValidIndex(P); P=Pose.GetParentBoneIndex(P))
+        Parent=Parent*Pose[P];
+    FTransform Sleeve=Pose[Arm]*Parent, Elbow=Pose[Fore]*Sleeve, Wrist=Pose[Hand]*Elbow;
+    FTransform Grip=Pose[Item]*Wrist;
+    Grip.BlendWith(Carry,Steady);
+    // The local Y axis passes through the hollow of the fist. The bow and
+    // buckler have vertical handles, the sword and haft run along the blade.
+    FQuat Palm=Grip.GetRotation();
+    if (Upright) Palm=Palm*FQuat(FVector::ForwardVector,PI*.5);
+    Palm=FQuat::Slerp(Wrist.GetRotation(),Palm,Contact).GetNormalized();
+    const FVector Offset=Palm.RotateVector(Pose[Item].GetTranslation());
+    const FVector Target=Grip.GetLocation()-Offset;
+    const FVector Pole=FMath::Lerp(Elbow.GetLocation(),Sleeve.GetLocation()+
+        FVector(Upright?15.:-32.,Upright?-48.:-30.,-23.),Steady);
+    AnimationCore::SolveTwoBoneIK(Sleeve,Elbow,Wrist,Pole,Target,false,1.,1.);
+    Wrist.SetRotation(Palm);
+    // At full extension honour the length of the arm. Keep the handle seated.
+    Grip.SetLocation(Wrist.GetLocation()+Offset);
+    Pose[Arm]=Sleeve.GetRelativeTransform(Parent);
+    Pose[Fore]=Elbow.GetRelativeTransform(Sleeve);
+    Pose[Hand]=Wrist.GetRelativeTransform(Elbow);
+    Pose[Item]=Grip.GetRelativeTransform(Wrist);
+}
+
 // Snapshot player state on the game thread. Evaluation only reads immutable clips
 // and this proxy's samples, including during parallel animation updates.
 struct FKnightProxy final : FAnimInstanceProxy
@@ -123,6 +156,8 @@ struct FKnightProxy final : FAnimInstanceProxy
     bool HideGear = false;
     float InspectPose = 0;
     float LowPoint = 0;
+    float Steady=0,Contact=0,Stride=0,Pace=0;
+    bool Bracer=false;
     float ArmSpread = 21;
     FSample AirLegs;
     float AirLean=0, AirBrake=0, AirDrift=0, AirLead=1;
@@ -190,6 +225,18 @@ struct FKnightProxy final : FAnimInstanceProxy
         for (int I=Walk; I<=Sprint; ++I) Phase[I]=Hero->Gait;
         const float Equip=Hero->DrawPhase();
         Stowed=1-FMath::SmoothStep(.295f,.36f,Equip);
+        Bracer=Hero->bToll;
+        Contact=HideGear ? 0.f : FMath::SmoothStep(.29f,.38f,Equip);
+        Stride=2*PI*Hero->Gait;
+        const float SpeedAlpha=Reset ? 1.f:1-FMath::Exp(-16.f*Dt);
+        Pace=FMath::Lerp(Pace,.63f*Running+.37f*Sprinting,SpeedAlpha);
+        // Even while stationary the bow's tall grip needs a little forward
+        // cant. Keep some of the idle's breathing motion in the elbow.
+        const float Support=Gear==BoroughDuel::Weapon::Bow ? .65f+.35f*Moving:Moving;
+        const float Carry=Free && !Duel.Guard && !HideGear && Hero->LandingTime<=0 ?
+            Support*FMath::SmoothStep(.78f,1.f,Equip):0.f;
+        Steady=FMath::Lerp(Steady,Carry,Reset ? 1.f:1-FMath::Exp(-(Free && !Duel.Guard?21.f:48.f)*Dt));
+        if (Steady<.001f) Steady=0;
         if (Equip<.53f)
         {
             for (int I=Idle;I<=Sprint;++I)
@@ -446,6 +493,34 @@ struct FKnightProxy final : FAnimInstanceProxy
             auto& Node=Output.Pose[I];
             Node.SetRotation((Node.GetRotation()*Component.Inverse()*Part*Component).GetNormalized());
         }
+        if (Contact>.001f)
+        {
+            // Grip positions are in the moving character's frame, not world
+            // space. The elbow absorbs the shoulder's counter-swing. Only a
+            // small rise and delayed tip motion reach the hand on each step.
+            const bool Bow=Gear==Weapon::Bow;
+            const bool Heavy=BoroughDuel::Weighty(Gear);
+            const double Roll=FMath::Sin(Stride-.57f);
+            const double Rise=-FMath::Cos(2*Stride-1.6f);
+            const double Weight=Steady*Contact;
+            if (!Bow)
+            {
+                const double Lift=Heavy ? .72:1.;
+                const FVector Hold(-33.4-2.7*Pace-1.6*Roll,4.5+8.5*Pace+2.7*Roll*Lift,
+                    79.8+3.4*Pace+(1.3+Pace)*Rise*Lift-(Heavy?1.2:0.));
+                const FVector Axis=FVector(-.48-.075*Pace-.027*Roll,1.,
+                    (Heavy?-.39:-.31)+.08*Pace+.039*Lift*FMath::Sin(2*Stride-.13f)).GetSafeNormal();
+                SeatHand(Output.Pose,BoneIndex(TEXT("blade")),
+                    FTransform(FRotationMatrix::MakeFromYZ(Axis,FVector::UpVector).ToQuat(),Hold),Weight,Contact,false);
+            }
+            if (!Bracer)
+            {
+                const FVector Hold(32+4*Pace+1.6*Roll,31+9*Pace-3*Roll,101+7*Pace+2.7*Rise);
+                const FRotator Angle=Bow?FRotator(-18+2*Rise,17+2*Roll,19):FRotator(3+2*Rise,32+3*Roll,16);
+                SeatHand(Output.Pose,BoneIndex(Bow?TEXT("bow"):TEXT("shield")),
+                    FTransform(Angle,Hold),Weight,Contact,true);
+            }
+        }
         if (Gear==Weapon::Bow)
         {
             // In combat the buckler rests flush against the back. In town
@@ -531,13 +606,28 @@ void ABoroughPawn::StepKnight(float Dt)
     using BoroughDuel::Move;
     if (Duel.Action == Move::Dead) FallTime += Dt;
     Breathing = FMath::Fmod(Breathing + Dt*.72f,1.f);
-    if (bToll || Look<5)
+    if (Headdress && !bToll && !bFoe && Dt>0 && Duel.Stop<=0) StepPortrait(Dt);
+    if (Duel.Stop<=0)
     {
-        const float Closing=HideEquipment() ? 0.f : FMath::SmoothStep(.14f,.38f,DrawPhase());
+        const float Closing=HideEquipment() ? 0.f : FMath::SmoothStep(.19f,.36f,DrawPhase());
         const bool Bow=Duel.Equipped==BoroughDuel::Weapon::Bow;
-        GetMesh()->SetMorphTarget(TEXT("Relax"),1.f-Closing);
-        GetMesh()->SetMorphTarget(TEXT("BowGrip"),Bow ? Closing : 0.f);
-        GetMesh()->SetMorphTarget(TEXT("StringHand"),Bow ? Closing : 0.f);
+        const bool Hook=Bow && BoroughDuel::Archer(Duel.Action) && Duel.Age<Duel.CurrentTiming().Windup;
+        NockGrip=FMath::Lerp(NockGrip,Hook ? 1.f:0.f,1.f-FMath::Exp(-(Hook?46.f:32.f)*Dt));
+        const float RightFree=Bow ? Closing*(1-NockGrip):0.f;
+        const float LeftFree=bToll ? Closing:0.f;
+        const float InMotion=FMath::SmoothStep(0.f,140.f,float(GetVelocity().Size2D()));
+        const float Swing=.225f*InMotion*FMath::Sin(2*PI*Gait-.82f);
+        const float Curl=.41f+.16f*InMotion+.057f*FMath::Sin(2*PI*Breathing);
+        auto* Model=GetMesh();
+        Model->SetMorphTarget(TEXT("Relax"),1.f-Closing);
+        Model->SetMorphTarget(TEXT("OpenR"),RightFree);
+        Model->SetMorphTarget(TEXT("OpenL"),LeftFree);
+        Model->SetMorphTarget(TEXT("CurlL"),(1-Closing+LeftFree)*(Curl+Swing));
+        Model->SetMorphTarget(TEXT("CurlR"),(1-Closing+RightFree)*(Curl-Swing));
+        Model->SetMorphTarget(TEXT("ShieldGrip"),!bToll && !Bow ? Closing:0.f);
+        Model->SetMorphTarget(TEXT("BowGrip"),Bow ? Closing:0.f);
+        Model->SetMorphTarget(TEXT("StringHand"),Bow ? Closing*NockGrip:0.f);
+        Model->SetMorphTarget(TEXT("HaftGrip"),BoroughDuel::Weighty(Duel.Equipped) ? Closing:0.f);
     }
     if (!Duel.CanStride() || GetCharacterMovement()->IsFalling()) return;
     const float Speed = GetVelocity().Size2D();

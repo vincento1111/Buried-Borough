@@ -131,7 +131,10 @@ void ABoroughPawn::BowPose()
     const FVector A=GetMesh()->GetSocketLocation(TEXT("nock_a"));
     const FVector B=GetMesh()->GetSocketLocation(TEXT("nock_b"));
     const FVector Grip=GetMesh()->GetSocketLocation(TEXT("bow"));
-    const FVector Fingers=GetMesh()->GetSocketLocation(TEXT("hand_r"));
+    // The hand bone is at the wrist. Seat the string between the bent index
+    // and middle fingers of the Ranger's StringHand pose, in wrist space.
+    const FTransform Wrist=GetMesh()->GetSocketTransform(TEXT("hand_r"));
+    const FVector Fingers=Wrist.TransformPosition(FVector(1.42,2.77,-12.8));
     const bool Drawing=Archer(Duel.Action) && Duel.Age<Duel.CurrentTiming().Windup;
     const float T=Duel.Phase();
     const float Weight=Drawing ? FMath::SmoothStep(.13f,.29f,T) : 0;
@@ -139,7 +142,10 @@ void ABoroughPawn::BowPose()
     const FVector Nock=FMath::Lerp(Rest,Fingers,Weight);
     Segment(BowParts[0],A,Nock,.38);
     Segment(BowParts[1],Nock,B,.38);
-    if (Weight>.58f) ShowArrow(0,Nock+(Grip-Nock).GetSafeNormal()*86,(Grip-Nock).GetSafeNormal(),Duel.Action==Move::Frost);
+    // Rest the shaft above the bow hand, clear of the four curled fingers.
+    const FVector Shelf=Grip+(A-B).GetSafeNormal()*5.4;
+    const FVector Shaft=(Shelf-Nock).GetSafeNormal();
+    if (Weight>.58f) ShowArrow(0,Nock+Shaft*86,Shaft,Duel.Action==Move::Frost);
     else for (int I=2;I<6;++I) BowParts[I]->SetVisibility(false);
     if (!bLoose) return;
     bLoose=false;

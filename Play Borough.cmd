@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "DEMO=E:\BoroughDemo\Wardrobe\Windows"
+set "DEMO=E:\BoroughDemo\Ink\Windows"
 if /i "%~1"=="editor" goto editor
 if not exist "%DEMO%\Borough.exe" goto editor
 if not exist "%DEMO%\Borough\Content\Paks\*.utoc" goto editor

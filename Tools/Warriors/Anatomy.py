@@ -83,13 +83,22 @@ def foundation(k):
             p.x+=u*(1.1*outer*swell(z,70,9)+.88*(1-outer)*swell(z,56,4.6))
             p.y+=v*(1.38*front*swell(z,69,11)+.85*front*swell(z,50,3.6))
             f=swell(z,54,6)+.5*swell(z,77,8)
+            if k==4:
+                # Extra material folds under the thigh strap and stacks up
+                # above the knee where the boot arrests the hanging cloth.
+                r=.37+.63*swell(z,58,4)+.44*swell(z,66,2.4)
+                r+=.44*sin(z*1.41+1.87*u*s+v)*swell(z,59,5.6)
+                r+=.28*sin(z*1.8-2.7*v)*swell(z,73,4.1)
+                p.x+=u*r*min(1,max(0,(abs(p.x)-.3)/4))
+                p.y+=v*r
             p.z+=f*.64*sin(3*angle+z*.37)
             p.x+=u*f*.39*cos(2*angle+z*1.72)
             p.y+=v*f*.5*cos(3*angle+z*1.72)
         section(trouser,weight,[(27,3.8,4.0,x,0),(34,4.9,5.1,x,.6),(40,5.38,5.24,x,.7),
             (44,5.5,5.55,x,.2),(48,5.84,5.61,x,-.4),(52,5.9,5.97,x,-.4),
             (56,6.25,6.81,x,-.6),(63,7.1,7.82,x,-.55),(74,8.17,8.83,x,.05),
-            (83,8.78,10.4,x,.81),(90,8.51,10.8,x-s,1),(95,7.12,8.25,x-s,0)],leg)
+            (83,8.78,10.4,x,.81),(90,8.51,10.8,x-s,1),(95,7.12,8.25,x-s,0)],leg,
+            slices=40 if k==4 else 32,steps=6 if k==4 else 3)
         # A fitted boot last. Broad ball, narrow instep, heel below the ankle.
         def shoe(p,u,v,ang):
             p.x+=s*.62*v
@@ -118,7 +127,7 @@ def foundation(k):
             band(hide if k!=0 else brass,shin,z,r,r+.99,2.25 if z!=43 else 3.2,x,.48)
         # Sewn-in knee protector, contoured over the patella in place of a ball joint.
         metal=[steel,iron,leather,gold,hide,leather][k]
-        if k!=5:
+        if k not in (4,5):
             plate(metal,weight,[(x-5.8,-4.51,53),(x,-8.02,56),(x+5.8,-4.51,53),
                 (x+5.27,-4.8,47),(x,-7.72,43.8),(x-5.27,-4.8,47)],(0,-3.4,0),brass if k in (0,2,3) else hide,.36)
         if k in (0,1,3):
@@ -140,18 +149,56 @@ def foundation(k):
                 t=tau*i/17
                 path(fur,shin,[(x+5*cos(t),1+6*sin(t),43),(x+7*cos(t),1+8*sin(t),41),
                     (x+8.2*cos(t),1+9*sin(t),34+i%4)],(1.4,2.3,.14),6)
-        if k in (1,4):
+        if k==1:
             band(hide,thigh,70,9.51,10.64,2.8,x,-.4)
             ball(brass,thigh,(x+9.47*s,-.6,70),.8)
-    if k<5:coats(k,[blue,velvet,green,violet,slate][k])
+    if k<4:coats(k,[blue,velvet,green,violet][k])
 
 exec((src/'Hands.py').read_text(encoding='utf-8-sig'))
+exec((src/'Roadcoat.py').read_text(encoding='utf-8-sig'))
 
-def limbs(k,road=False):
+def athletic_fit(tailored=False):
+    # Expand *around* the long bones. Apply the same field to fitted panels,
+    # seams and fasteners so a little muscle does not clip the clothing.
+    for i,group in enumerate(weights):
+        joint=max(group,key=group.get)
+        x,y,z=vertices[i]
+        side=1 if x>0 else -1
+        if tailored and joint.startswith(('fore_','arm_','collar_')) and 83<z<151:
+            # Add volume about the long bones rather than moving their ends.
+            # Keep the inner sleeve clear of the ribs and the grip unchanged.
+            centre=25-3*min(1,max(0,(z-111)/30))
+            u=side*x-centre
+            width=(.114+.105*swell(z,122,10)+.116*swell(z,100,10)+.068*swell(z,111,4))
+            width*=ease((z-83)/7)*ease((151-z)/14)
+            inner=1-.71*ease(-u/4)*ease((z-113)/12)
+            x+=side*(u*width*inner+.52*swell(z,127,11))
+            y*=1+width+.063*swell(z,124,11)+.038*swell(z,101,9)
+        elif joint.startswith(('fore_','arm_','collar_')) and 85<z<149:
+            cx=side*(25-3*min(1,max(0,(z-111)/30)))
+            upper=swell(z,124,10)
+            shoulder=swell(z,137,6.6)
+            fore=swell(z,101,8)
+            strength=.106*upper+.068*shoulder+.094*fore+.029*swell(z,111,12)
+            x+=(x-cx)*strength
+            y*=1+strength+.038*upper+.017*fore
+        elif joint.startswith(('thigh_','shin_')) and 14<z<91:
+            cx=10*side
+            inner=min(1.,max(0.,(abs(x)-.85)/4.))
+            strength=.082*swell(z,68,13)+.074*swell(z,34,8)+.012*swell(z,48,21)
+            if tailored:
+                strength=(.093+.044*swell(z,68,10)+.097*swell(z,31,9))*ease((z-14)/6)*ease((91-z)/14)
+                inner=ease((abs(x)-.85)/5.)
+            x+=(x-cx)*strength*inner
+            y*=1+strength
+        else:continue
+        vertices[i]=(x,y,z)
+
+def limbs(k,road=False,skinform=None):
     hand_targets.clear()
     for s,a in [(1,'l'),(-1,'r')]:
         upper='arm_'+a; fore='fore_'+a; hand='hand_'+a
-        core=[mail,velvet,skin,teal,flax,skin2][k]
+        core=[mail,velvet,skin,teal,padded,skin2][k]
         x=25*s
         # The back of the elbow travels around the joint. The inside has a
         # shorter blend and a crease to keep volume when the arm folds up.
@@ -187,7 +234,8 @@ def limbs(k,road=False):
             (137,5.62,6.27,22.58,.22),(141,5.94,6.58,21.18,.15),(144,5.7,6.13,20.49,0),
             (146.6,4.84,5.04,19.1,0),(148,2.81,3.21,17.92,0),(148.3,1.12,1.92,17,0)]
         if k not in (2,5) or road:
-            section(core,flex,[(z,rx*size,ry*size,c*s,y) for z,rx,ry,c,y in stations],profile,32,3)
+            section(core,flex,[(z,rx*size,ry*size,c*s,y) for z,rx,ry,c,y in stations],profile,
+                    40 if k==4 else 32,5 if k==4 else 3)
         # Cut every arm piece from the same rings as the skin, including the
         # applied edges. Inner arm rises to clear the ribs. Outer point dips.
         def surface(z,t,allowance,style):
@@ -195,6 +243,13 @@ def limbs(k,road=False):
             blend=min(1.,max(0.,(z-stations[j][0])/(stations[j+1][0]-stations[j][0])))
             _,rx,ry,cx,cy=[a+(b-a)*blend for a,b in zip(stations[j],stations[j+1])]
             u,v=sin(t),-cos(t)
+            if style=='armband' and skinform is not None:
+                # The exposed arm has its own anatomy and an outward offset
+                # below the biceps. Measure each edge directly on that skin.
+                ray=V((u,v,0))
+                hit,_,_,distance=skinform.ray_cast(V((cx*s,cy,z)),ray,10.)
+                assert hit is not None and 1.<distance<9.
+                return hit+ray*allowance
             p=V(((cx*s)+rx*size*u,cy+ry*size*v,z))
             profile(p,u,v,t)
             if style=='sleeve':allowance+=.14*sin(z*1.52+v*2+u*s)+.18*cos(t*5+z*.48)
@@ -221,16 +276,22 @@ def limbs(k,road=False):
                 for angle in (-.68, .68):
                     ball(brass,flex,rim(s*pi*.5+angle,.26),.31,7)
         if k==2:
-            for i in range(2):wrap(green,upper,117+i*4,119+i*4,.44,.47)
-        if k in (4,5):
+            for i in range(2):
+                rim=wrap(green,upper,117+i*4,119.54+i*4,.48,.47,'armband')
+                original_path(leather,upper,[rim(q*tau/32,.1) for q in range(33)],.125,6)
+                ball(brass,upper,rim(s*1.35,.54),.43,8)
+        if k==4:
+            fitting('Sleeves and mail',sleeve,s,flex,surface)
+            fitting('Shoulder armour',shoulder,s,flex,surface)
+        if k==5:
             if road:
-                wrap(linen,upper,119,135,.67,1.11,'sleeve')
-            if k==4 or road:
-                wrap(petrol if road else slate,flex,129,148.4,.93,1.61,'sleeve')
-                wrap(ochre if road else stitch,upper,128.8,130,.99,1.61)
+                wrap(linen,upper,119,132,.51,1.11,'sleeve')
+            if road:
+                coat_edge=wrap(petrol,flex,129,148.4,.93,1.61,'sleeve')
+                original_path(ochre,upper,[coat_edge(i*tau/32,.023) for i in range(33)],.31,7)
             else:
                 wrap(wheat,flex,125,148.38,.73,.85,'sleeve')
-            lo=118.28 if road or k==4 else 124.62
+            lo=118.28 if road else 124.62
             for i in range(3):
                 wrap(wheat if i%2 else flax,upper,lo+i*1.71,lo+i*1.71+2.01,.92+i*.079,.73,'sleeve')
         # A fitted vambrace. A single tapered panel follows the tendon line.
@@ -240,8 +301,9 @@ def limbs(k,road=False):
             accent=gold if k in (0,3) else rust
             joint=lambda p:mix(hand,fore,(p.z-81)/5)
             top=101.41 if road else 105.3
-            offset=.75 if k==2 else .5
+            offset=.75 if k==2 else .82 if k==4 else .5
             cuff=wrap(shade,joint,82.69,top,offset,1.21,'guard')
+            if k==4 or road:cuff_tools(s,joint,cuff)
             for pos in (.04,.94):
                 original_path(accent,joint,[cuff(i*tau/32,pos) for i in range(33)],.185,7)
             for theta in (.68,2.32):
@@ -257,10 +319,11 @@ def limbs(k,road=False):
                     original_path(umber,joint,[cuff(tau*q/36,.16+i*.166-.05*cos(tau*q/36)) for q in range(37)],.19,7)
         else:
             # The ungloved Wayfarer uses the base figure's sculpted forearm.
-            band(hide,fore,85,3.62,3.97,5.1,x+1.69*s)
-            for i in (-1,1):band(rust,fore,85+i*2.05,3.71,4.02,.52,x+1.69*s)
+            band(hide,fore,85,2.69,3.49,5.1,x)
+            for i in (-1,1):band(rust,fore,85+i*2.05,2.79,3.59,.52,x)
             continue
-        glove(s,hand)
+        if k==4:fitting('Lined gloves',glove,s,hand,True)
+        else:glove(s,hand)
 
 def face(beard):
     tone=tan if beard else skin2
@@ -343,7 +406,7 @@ def wayfarer(covered=True):
     bust(5,wheat)
     if covered:face(False)
     # Linen work shirt, folded placket, asymmetrical harness and belt pouch.
-    loft(wheat,torso,[(87,18.3,13.43),(90,18.9,13.64),(99,17.92,12.4),
+    loft(wheat,torso,[(87,18.3,13.43),(90,18.9,13.64),(96,16.75,12.12),(99,16.64,11.8),
         (103,16.3,11.65),(106,16.05,10.86)],18,fold=.036)
     band(hide,P,98.8,18.57,13.7,6.53,n=18)
     for z in (96.35,101.4):band(leather,P,z,18.89,13.91,1.24,n=18)

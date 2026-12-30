@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 from numpy import sin,cos,pi,sqrt
 import struct
-dst=Path(__file__).parent/'Falcon'
+dst=globals().get('atlas_path',Path(__file__).parent/'Falcon')
 dst.mkdir(exist_ok=True)
 n=1024
 y,x=np.indices((n,n),dtype='float32')
@@ -136,6 +136,8 @@ def paint(k):
         warm=.04+.064*cloud; rough-=.14
     elif k==14:
         v=.77+.14*cloud; h*=.33; glow=.75+.21*cloud; metal=.23; rough=.18
+    if 'emboss' in globals():
+        v,h,rough,metal,warm,occ=emboss(k,u,w,cloud,grit,v,h,rough,metal,warm,occ)
     dy,dx=np.gradient(h)
     norm=.5/np.sqrt(1+dx*dx+dy*dy)
     region=np.s_[k//4*n:k//4*n+n,k%4*n:k%4*n+n]
@@ -144,7 +146,7 @@ def paint(k):
             buf[region][:,:,i]=np.rint(255*(clip(c)**(1/2.2) if buf is out[0] else clip(c)))
     print('Finish',k,'done')
 for i in range(16): paint(i)
-for name,a in zip(['Falcon_C','Falcon_N','Falcon_ORM'],out):
+for name,a in zip([globals().get('atlas_name','Falcon')+suffix for suffix in ('_C','_N','_ORM')],out):
     b=a.shape[-1]
     with (dst/(name+'.tga')).open('wb') as f:
         f.write(struct.pack('<BBB9xHHBB',0,0,2,n*4,n*4,b*8,40 if b==4 else 32))

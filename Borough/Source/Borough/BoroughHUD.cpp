@@ -66,6 +66,30 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
         DrawRect(Hue,X,Y,Filled,Height);
         DrawRect(FLinearColor(1,1,1,.28f),X,Y,Filled,S);
     };
+    int32 PX=0,PY=0;
+    Player->GetViewportSize(PX,PY);
+    const float Pixel=PX>0 && W>0 ? W/PX : 1.f;
+    const auto Snap=[Pixel](float Unit){return FMath::RoundToFloat(Unit/Pixel)*Pixel;};
+    auto Binding = [&](float X,float Y,const TCHAR* Key,const TCHAR* Action)
+    {
+        // Snap the outer and inner boxes together. Subpixel rounding can
+        // otherwise erase a whole edge at 720p or a fractional UI scale.
+        X=Snap(X);
+        Y=Snap(Y);
+        const float Border=FMath::Max(Pixel,Snap(S*1.1f));
+        const float CellW=Snap(135*S),CellH=Snap(24*S);
+        DrawRect(FLinearColor(.61f,.41f,.19f,.79f),X,Y,CellW,CellH);
+        DrawRect(FLinearColor(.006f,.012f,.02f,.976f),X+Border,Y+Border,CellW-2*Border,CellH-2*Border);
+        const auto KeyFont=FCoreStyle::GetDefaultFontStyle("Bold",FMath::RoundToInt(11*S));
+        const auto ActionFont=FCoreStyle::GetDefaultFontStyle("Regular",FMath::RoundToInt(11*S));
+        const float KeyWidth=Measure->Measure(Key,KeyFont).X;
+        const auto LabelSize=Measure->Measure(Action,ActionFont);
+        const float LabelX=FMath::Max(44*S,KeyWidth+14*S);
+        const float FontSize=LabelSize.X>CellW-LabelX-5*S ? 10.f : 11.f;
+        const float Top=Y+(CellH-LabelSize.Y)*.5f;
+        Text(Key,X+7*S,Top,11,Gold);
+        Text(Action,X+LabelX,Top,FontSize,Ivory,false,false);
+    };
     if (Mode->bFirstToll)
     {
         if (!Player->bHints || Pawn->bInspecting) return Layer;
@@ -73,7 +97,7 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
         if (Hero.Life<=0 || Beast->Duel.Life<=0)
         {
             Text(Hero.Life<=0?TEXT("FALLEN"):TEXT("BELL HOUND SLAIN"),W/2,36*S,19,Gold,true);
-            Text(TEXT("R   Fight again"),W/2,73*S,12,Ivory,true);
+            Binding(W*.5f-67.5f*S,73*S,TEXT("R"),TEXT("Fight again"));
         }
         else if (Beast->bAwake || Pawn->HasFocus())
         {
@@ -92,6 +116,8 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
     if (Pawn->Flash>0) DrawRect(Hero.Guard ? FLinearColor(.06f,.46f,1,Pawn->Flash) :
         FLinearColor(1,.01f,0,Pawn->Flash),0,0,W,H);
 #if !UE_BUILD_SHIPPING
+    static const bool GaitPreview=FParse::Param(FCommandLine::Get(),TEXT("GaitPreview"));
+    if (GaitPreview && !Player->bHints) return Layer;
     if (Mode->ReelFrame!=INDEX_NONE && !FParse::Param(FCommandLine::Get(),TEXT("BelfryHUD")) && !(Mode->ReelFrame>=335 &&
         FParse::Param(FCommandLine::Get(),TEXT("ReviewSpells")))) return Layer;
     if (Mode->bLineup)
@@ -110,11 +136,15 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
     const FString Name = FString::Printf(TEXT("0%d    /    %s"),Pawn->Look+1,Pawn->LookName(Pawn->Look));
     if (Pawn->bInspecting && Hero.Life>0)
     {
-        DrawRect(Ink,32*S,H-140*S,385*S,110*S);
-        DrawRect(Edge,32*S,H-140*S,385*S,S);
-        Text(Name,50*S,H-128*S,18,Gold);
-        Text(TEXT("Mouse   Orbit     RMB   Pan     Wheel   Zoom"),50*S,H-91*S,11,Ivory,false,false);
-        Text(TEXT("Tab   Outfit     7   Base form     Release C   Back"),50*S,H-65*S,11,Ivory,false,false);
+        DrawRect(Ink,32*S,H-140*S,429*S,110*S);
+        DrawRect(Edge,32*S,H-140*S,429*S,S);
+        Text(Name,42*S,H-128*S,18,Gold);
+        Binding(40*S,H-90*S,TEXT("Mouse"),TEXT("Orbit"));
+        Binding(179*S,H-90*S,TEXT("RMB"),TEXT("Pan"));
+        Binding(318*S,H-90*S,TEXT("Wheel"),TEXT("Zoom"));
+        Binding(40*S,H-63*S,TEXT("Tab"),TEXT("Outfit"));
+        Binding(179*S,H-63*S,TEXT("7"),TEXT("Base form"));
+        Binding(318*S,H-63*S,TEXT("Release C"),TEXT("Back"));
         return Layer+2;
     }
     DrawRect(Edge,32*S,32*S,2*S,44*S);
@@ -125,25 +155,10 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
     using BoroughDuel::Weapon;
     const bool Bow=Hero.Equipped==Weapon::Bow;
     const bool Heavy=Weighty(Hero.Equipped);
-    // Give each binding one continuous frame. Keep the action inside it even
-    // when the longest key, Space, swaps between Jump and Dodge.
     auto Hint = [&](int Col,int Row,const TCHAR* Key,const TCHAR* Action)
     {
         const float Origin=Safe ? W*.5f-415*S : W-734*S;
-        const float X=Origin+139*Col*S, Y=H-((Safe ? 76 : 141)-27*Row)*S;
-        const float Border=FMath::Max(1.f,S);
-        const float CellW=135*S,CellH=24*S;
-        DrawRect(FLinearColor(.61f,.41f,.19f,.79f),X,Y,CellW,CellH);
-        DrawRect(FLinearColor(.006f,.012f,.02f,.976f),X+Border,Y+Border,CellW-2*Border,CellH-2*Border);
-        const auto KeyFont=FCoreStyle::GetDefaultFontStyle("Bold",FMath::RoundToInt(11*S));
-        const auto ActionFont=FCoreStyle::GetDefaultFontStyle("Regular",FMath::RoundToInt(11*S));
-        const float KeyWidth=Measure->Measure(Key,KeyFont).X;
-        const auto LabelSize=Measure->Measure(Action,ActionFont);
-        const float LabelX=FMath::Max(44*S,KeyWidth+14*S);
-        const float FontSize=LabelSize.X>CellW-LabelX-5*S ? 10.f : 11.f;
-        const float Top=Y+(CellH-LabelSize.Y)*.5f;
-        Text(Key,X+7*S,Top,11,Gold);
-        Text(Action,X+LabelX,Top,FontSize,Ivory,false,false);
+        Binding(Origin+139*Col*S,H-((Safe ? 76 : 141)-27*Row)*S,Key,Action);
     };
     Text(Pawn->WeaponName(),33*S,H-134*S,15,Ivory);
     Text(FString::Printf(TEXT("%s    /    %s"),Pawn->LookName(Pawn->Look),Presets[Mode->Preset]),33*S,H-107*S,11,Gold);
@@ -194,14 +209,13 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
     Text(Mode->bSolo ? TEXT("DUEL") : FString::Printf(TEXT("ENEMIES     %d / 4"),Count),W-159*S,29*S,12,Gold);
     if (Player->bHints)
     {
-        Text(Mode->bSolo?TEXT("G   Fight group"):TEXT("G   Fight solo"),W-159*S,55*S,11,Ivory,false,false);
-        Text(TEXT("Hold LMB, E or F to charge"),W-272*S,84*S,11,Ivory,false,false);
-        Text(Pawn->HasFocus()?TEXT("MMB   Unlock     Wheel   Switch"):TEXT("MMB   Lock on"),
-            W-272*S,108*S,11,Gold,false,false);
+        Binding(W-306*S,55*S,TEXT("I"),TEXT("Ink"));
+        Binding(W-167*S,55*S,TEXT("G"),Mode->bSolo?TEXT("Fight group"):TEXT("Fight solo"));
+        Binding(W-167*S,82*S,TEXT("MMB"),Pawn->HasFocus()?TEXT("Unlock"):TEXT("Lock on"));
+        if (Pawn->HasFocus()) Binding(W-306*S,82*S,TEXT("Wheel"),TEXT("Switch"));
+        Text(TEXT("Hold LMB, E or F to charge"),W-220*S,113*S,11,Ivory,false,false);
     }
     // Project in viewport pixels and lay out in Slate units, including at 4K.
-    int32 PX=0,PY=0;
-    Player->GetViewportSize(PX,PY);
     TArray<FVector2D,TInlineAllocator<4>> Places;
     float LastDeath=100.f;
     int32 HiddenWarnings=0;
@@ -261,7 +275,8 @@ int32 SBoroughOverlay::OnPaint(const FPaintArgs&, const FGeometry& Geometry, con
         DrawRect(Ink,W*.5f-246*S,43*S,492*S,92*S);
         Text(Hero.Life<=0 ? TEXT("FALLEN") : !Mode->bSolo ? TEXT("SQUARE CLEARED") :
             Mode->Scavenger->Duel.Split ? TEXT("CLEAVED") : TEXT("SCAVENGER DEFEATED"),W/2,54*S,22,Gold,true);
-        Text(TEXT("R   Retry here       /       P   Return to market"),W/2,100*S,12,Ivory,true);
+        Binding(W*.5f-137*S,100*S,TEXT("R"),TEXT("Retry here"));
+        Binding(W*.5f+2*S,100*S,TEXT("P"),TEXT("Market"));
     }
     else
     {

@@ -154,8 +154,13 @@ def check():
     wardrobe="/Game/Kestrel/Wardrobe/"
     complexion=unreal.load_asset(wardrobe+"M_Complexion")
     locks=unreal.load_asset(wardrobe+"M_Locks")
+    features=unreal.load_asset(wardrobe+"M_Features")
+    regalia=unreal.load_asset(wardrobe+"M_Guilder")
+    for label in ("Visage_C","Visage_N","Iris_C"):
+        assert isinstance(unreal.load_asset(wardrobe+label),unreal.Texture2D),label
     assert isinstance(complexion,unreal.Material) and isinstance(locks,unreal.Material)
-    for morph_material in (complexion,wear):
+    for morph_material in (complexion,features,regalia,wear):
+        assert isinstance(morph_material,unreal.Material)
         assert morph_material.get_editor_property("used_with_morph_targets"),morph_material
     looks=["Warden","Veil","Hunter","Oracle","Duelist","Wayfarer","Study"]
     for prefix,names in [("Fit_",looks),("Cap_",looks[:5]),("Locks_",["Sweep","Knot","Curls"])]:
@@ -165,7 +170,9 @@ def check():
             found={str(slot.get_editor_property("material_slot_name")):slot.get_editor_property("material_interface")
                    for slot in piece.get_editor_property("materials")}
             expected={"Worn":locks if prefix=="Locks_" else wear}
-            if prefix=="Fit_":expected["Skin"]=complexion
+            if prefix=="Fit_":
+                expected.update(Skin=complexion,Features=features)
+                if item=="Duelist":expected["Worn"]=regalia
             assert found==expected,(item,found)
     unreal.log("Borough wardrobe assets PASS")
     for name in ("Idle", "Walk", "Back", "Left", "Right", "Run", "Leap", "Bound", "EvadeLeft", "EvadeRight",

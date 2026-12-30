@@ -1,6 +1,6 @@
 param(
     [string]$EngineRoot = 'D:\Epic Games\UE_5.7',
-    [string]$Stage = 'E:\BoroughDemo\Wardrobe'
+    [string]$Stage = 'E:\BoroughDemo\Ink'
 )
 $ErrorActionPreference = 'Stop'
 if ($env:BOROUGH_LIMITED -ne '1') {

@@ -256,8 +256,17 @@ def eyes():
                 y=p.y-sqrt((radius*1.012)**2-w*w)-depth
                 rr.append([(p.x+w*cos(j*tau/24)-sign*.04,y,p.z+w*sin(j*tau/24)+.028) for j in range(24)])
             rings(color,'head',rr,False)
-        disc_eye(coal,.64,.014);disc_eye(iris,.557,.028);disc_eye(coal,.306,.042)
-        ball(wet,'head',(p.x-.17,p.y-radius-.042,p.z+.22),.078)
+        disc_eye(coal,.682,.018);disc_eye(iris,.592,.039);disc_eye(coal,.297,.069)
+        # Radial fibres in the iris, the dark limbal rim and two asymmetric
+        # highlights keep the small eyes readable as the head turns.
+        for i in range(31):
+            angle=tau*i/31+.054*sin(46*i)
+            def fibre(r):
+                return (p.x+r*cos(angle)-sign*.04,p.y-sqrt((radius*1.012)**2-r*r)-.058,p.z+r*sin(angle)+.028)
+            original_path(glint if i%3==0 else hazel,'head',
+                [fibre(.307),fibre(.429),fibre(.51+.052*cos(3.21*i))],(.013,.029,.006),4)
+        ball(wet,'head',(p.x-.19,p.y-radius-.091,p.z+.211),.092)
+        ball(wet,'head',(p.x+.27,p.y-radius-.056,p.z-.189),.036)
 
 def brows(skull):
     # A scalloped hairline and layers of hand-combed, tapered locks. Follow the skull
@@ -377,13 +386,14 @@ def bake_crevices(data):
     # A stowed shield must not cast a permanent shadow on the forearm.
     original_bake(data,faces[:prop_start])
 
-def surface(obj):
+def surface(obj,painted=False):
     mesh=obj.data
     mesh.materials.append(bpy.data.materials.new('Skin'))
     for i,m in enumerate(indices):
         if palette[m]!=dermis:continue
         poly=mesh.polygons[i]
         poly.material_index=1
+        if painted:continue
         for li in poly.loop_indices:
             idx=mesh.loops[li].vertex_index
             x,y,z=vertices[idx]
@@ -396,10 +406,14 @@ def surface(obj):
             beard=max(beard,ease((ax-5.3)/1.4)*ease((166-z)/2)*ease((z-156)/4)*ease((-y-2)/3.4))
             beard=max(beard,.82*ease((3.7-ax)/1.45)*exp(-((z-159.85+.22*ax)/.58)**2))
             beard*=1-ease((2.9-ax)/1.4)*exp(-((z-158.42)/.92)**2)
-            beard*=.94+.14*sin(idx*82.371)
+            beard*=.9+.23*sin(idx*82.371)
             color=mesh.color_attributes['Crevices'].data[li]
             a,b,c,_=color.color
-            color.color=(a*(1-.69*beard),b*(1-.62*beard),c*(1-.51*beard),1.)
+            cheek=swell(ax,4.76,1.93)*swell(z,163.62,1.95)
+            cavity=swell(ax,3.35,2.1)*swell(z,165.48,.78)
+            sun=.062*cheek+.032*swell(ax,1.1,1.1)*swell(z,162.,1.24)
+            color.color=(a*(1-.69*beard+sun-.086*cavity),b*(1-.62*beard-.54*sun-.145*cavity),
+                c*(1-.51*beard-.68*sun-.114*cavity),1.)
     # Keep the low-poly loops continuous along the facial silhouette.
     for e in mesh.edges:
         if e.vertices[0]<nbody and e.vertices[1]<nbody:e.use_edge_sharp=False

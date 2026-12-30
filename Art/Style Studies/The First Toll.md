@@ -4,7 +4,7 @@ A playable study of [the encounter painting](F%20-%20The%20first%20toll.png) in 
 
 Open **The First Toll** on the desktop or [Play First Toll.cmd](../../Play%20First%20Toll.cmd). **Play Borough** still opens the Bell Market with the wardrobe and the original dungeon.
 
-[Watch the fight and compare the two opening views](Playable/index.html) or open the [gameplay clip](Playable/FirstToll.mp4) directly. The nine-second clip uses scripted inputs and has no sound. The game has sound.
+[Compare the old and new builds](Playable/index.html) or [compare the painting with the new game view](Playable/index.html#compare). The new frame was captured at 720p with software rendering. The earlier capture runs at 1080p. The [nine-second gameplay clip](Playable/FirstToll.mp4) shows the earlier build with scripted inputs and sound muted.
 
 ## Play
 

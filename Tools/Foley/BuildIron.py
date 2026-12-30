@@ -3,6 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 import wave
 import numpy as np
+import Sword
 
 source=Path(__file__).parent
 bank=source/'Iron'/'Bank'
@@ -79,7 +80,8 @@ cue('Draw',L('Blade',.108,.88,.84,.78),L('motion',7.18,7.57,1.18,.4,0,220),L('bo
 cue('Stow',L('motion',7.184,7.54,.86),L('boots',1.41,1.671,.95,.79,.216),
     L('Armor',1.87,2.12,.8,.32,.341,120,3500))
 # Air passes peak just before blade contact. No impact sample in a miss.
-for name,speed,offset in [('Cut',1.10,1.66),('Reverse',.91,3.343),('Rise',1.25,5.236)]:
+groups['Cut']=Sword.install('Cut',bank)
+for name,speed,offset in [('Reverse',.91,3.343),('Rise',1.25,5.236)]:
     cue(name,L('Blade',offset,offset+.317,speed,.77,0,300,9500),
         L('motion',4.345,4.476,speed,1,.01,53,2130,.045),room=.034)
 cue('Point',L('motion',.21,.416,1.2),L('Blade',3.336,3.61,1.35,.56))
@@ -90,10 +92,7 @@ cue('Club',L('motion',1.638,1.942,.78,1,0,57,1950),L('motion',.19,.392,.69,.43,.
 cue('Windup',L('boots',1.393,1.72,.83),L('motion',7.167,7.61,.71,.64,.027,165,4400))
 cue('Brace',L('stride',1.727,2,.75),L('boots',4.004,4.263,.77,.94,.06),
     L('buckler',2.409,2.662,.46,.39,.069,190,4200))
-for i,(hit,ring) in enumerate(((.0,.456),(1.488,2.427),(4.491,3.977))):
-    cue('Slice',L('blows',hit,hit+.438,1+.067*i,1.,0,115,11000),
-        L('blows',3.006,3.463,1.23-.12*i,.83,0,60,1650),
-        L('buckler',ring,ring+.33,.72+.08*i,.2,.012,950,10800))
+groups['Slice']=Sword.install('Slice',bank)
 cue('Stab',L('blows',4.49,4.812,.92),L('Strike',.068,.475,.76,.61),
     L('blows',3,3.445,1.05,.86,0,46,1370))
 for a,b in [(3.001,.076),(6.006,5.703)]:
@@ -102,8 +101,8 @@ for a,b in [(3.001,.076),(6.006,5.703)]:
 cue('Chop',L('blows',7.493,8.092,.87),L('blows',1.49,1.867,.84,.88),L('blows',6,6.56,.86,.78))
 cue('Crush',L('blows',9.001,9.573,.81),L('blows',7.49,8.09,.83,.62),
     L('buckler',.458,.872,.49,.59,.022,90,6200),room=.17)
+groups['Guard']=Sword.install('Guard',bank)
 for a,b in ((.458,3.003),(2.42,6.003),(3.972,9.001)):
-    cue('Guard',L('buckler',a,a+.594,.85),L('blows',b,b+.49,.94,1.13),L('Armor',.238,.7,.76,.38,.015),room=.139)
     cue('Armor',L('buckler',a,a+.55,.61,.8),L('blows',b,b+.46,1.21),
         L('blows',4.493,4.814,.8,.68,0,195,5200))
 cue('Fall',L('boots',9.089,9.93,.84),L('stride',4.303,4.668,.66,.65),

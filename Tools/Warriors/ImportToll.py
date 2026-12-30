@@ -77,6 +77,8 @@ return Pigment*lerp(flats,float3(1.34,1.14,.86),smoothstep(.57,.646,t));
 """,-750,Pigment=base,N=normal(),Coord=coords),mp.MP_BASE_COLOR)
 plug(custom('return saturate(0.24+Finish.g*.72);',-215,True,Finish=wear),mp.MP_ROUGHNESS)
 plug(custom('return .52*Finish.b;',-90,True,Finish=wear),mp.MP_METALLIC)
+detail=sample('/Game/Falcon/Falcon_N',q.SAMPLERTYPE_NORMAL,470)
+plug(custom('return normalize(float3(Grain.xy*.42,Grain.z));',476,Grain=detail),mp.MP_NORMAL)
 plug(custom("""
 float rim=1-saturate(abs(dot(N,Eye)));
 float cut=smoothstep(.61,.68,rim)*smoothstep(.05,.46,dot(N,float3(.4,.6,.73)));
@@ -161,7 +163,7 @@ plug(custom((src.parent/'Ink.ush').read_text(encoding='utf-8-sig'),0,
             NormalIn=scene('WorldNormal',220)),mp.MP_EMISSIVE_COLOR)
 commit()
 if os.environ.get('TOLL_MATERIALS_ONLY')!='1':
-    for name in ('BellHound','RoadDuelist'):
+    for name in (('RoadDuelist',) if os.getenv('TOLL_HERO_ONLY')=='1' else ('BellHound','RoadDuelist')):
         opts=u.FbxImportUI()
         opts.automated_import_should_detect_type=False
         opts.mesh_type_to_import=u.FBXImportType.FBXIT_SKELETAL_MESH

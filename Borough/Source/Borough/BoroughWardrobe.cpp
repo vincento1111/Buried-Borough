@@ -6,6 +6,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Misc/App.h"
 
 namespace
 {
@@ -40,6 +41,20 @@ bool ABoroughPawn::LoadWardrobe()
     Complexion=UMaterialInstanceDynamic::Create(GetMesh()->GetMaterial(Slot),this);
     HairColour=UMaterialInstanceDynamic::Create(Headpieces[0]->GetMaterials()[0].MaterialInterface,this);
     Headdress=AddPiece(GetMesh());
+    // Broad reflected light on the face and both arms. Reserve the second
+    // channel so it never paints a moving pool of light onto the scenery.
+    GetMesh()->SetLightingChannels(true,true,false);
+    Headdress->SetLightingChannels(true,true,false);
+    auto* Bounce=NewObject<UPointLightComponent>(this);
+    Bounce->SetupAttachment(GetRootComponent());
+    Bounce->SetLightingChannels(false,true,false);
+    Bounce->SetCastShadows(false);
+    Bounce->SetRelativeLocation(FVector(117,74,92));
+    Bounce->SetAttenuationRadius(292);
+    Bounce->SetSourceRadius(42);
+    Bounce->SetLightColor(FLinearColor(1.f,.84f,.72f));
+    Bounce->SetIntensity(2600);
+    Bounce->RegisterComponent();
     Customize({},0);
     return WardrobeReady();
 }
@@ -49,6 +64,9 @@ bool ABoroughPawn::WardrobeReady() const
     if (!Complexion || !HairColour || !Headdress || Outfits.Num()!=LookCount || Headpieces.Num()!=8) return false;
     for (const auto& Model : Outfits)
     {
+        for (FName Name : {FName(TEXT("Blink")),FName(TEXT("LookLeft")),FName(TEXT("LookRight")),
+            FName(TEXT("LookUp")),FName(TEXT("LookDown"))})
+            if (!Model->FindMorphTarget(Name)) return false;
         for (int32 I=1;I<4;++I)
             if (!Model->FindMorphTarget(Faces[I]) || !Model->FindMorphTarget(Builds[I])) return false;
     }
@@ -66,6 +84,13 @@ void ABoroughPawn::FitBody(USkeletalMeshComponent* Model) const
     // Match materials by slot name. Covered outfits and Base Form can have
     // different slot order after FBX import.
     Model->SetMaterialByName(TEXT("Skin"),Complexion);
+    // Display unarmed, relaxed hands even when the preview mesh is paused.
+    Model->SetMorphTarget(TEXT("Relax"),1.f);
+    Model->SetMorphTarget(TEXT("CurlL"),.42f);
+    Model->SetMorphTarget(TEXT("CurlR"),.36f);
+    for (FName Grip : {FName(TEXT("BowGrip")),FName(TEXT("ShieldGrip")),FName(TEXT("HaftGrip")),
+        FName(TEXT("StringHand")),FName(TEXT("OpenL")),FName(TEXT("OpenR"))})
+        Model->SetMorphTarget(Grip,0.f);
     for (int32 I=1;I<4;++I)
     {
         Model->SetMorphTarget(Faces[I],Appearance.Face==I ? 1.f : 0.f);
@@ -81,6 +106,7 @@ void ABoroughPawn::Customize(const FBoroughAppearance& Choice,int32 Outfit)
     {
         GetMesh()->EmptyOverrideMaterials();
         GetMesh()->SetSkeletalMesh(Outfits[Outfit],false);
+        if (FApp::CanEverRender()) GetMesh()->PrestreamTextures(2.f,true);
     }
     Look=Outfit;
     Complexion->SetVectorParameterValue(TEXT("Dye"),Tones[Appearance.Skin]);
@@ -93,7 +119,11 @@ void ABoroughPawn::Customize(const FBoroughAppearance& Choice,int32 Outfit)
         Headdress->SetSkeletalMesh(Piece);
         Headdress->SetLeaderPoseComponent(GetMesh(),true);
     }
-    if (Piece && !ShowingCap()) Headdress->SetMaterial(0,HairColour);
+    if (Piece && !ShowingCap())
+    {
+        Headdress->SetMaterial(0,HairColour);
+        if (bWardrobe && FApp::CanEverRender()) Headdress->PrestreamTextures(2.f,true);
+    }
     Headdress->SetVisibility(Piece!=nullptr && GetMesh()->IsVisible());
 }
 
@@ -157,7 +187,9 @@ void ABoroughPawn::Cycle(EWardrobe Field,int32 Direction)
     if (Field<=EWardrobe::Dye)
     {
         if (ShowingCap()) Choice.Headgear=false;
-        WardrobeZoom=1;
+        // The extra travel at the end of the zoom frames the part and the
+        // nape when rotating a hairstyle. Leave the normal face view intact.
+        WardrobeZoom=(Field==EWardrobe::Hair || Field==EWardrobe::Dye) ? 1.064f : 1.f;
     }
     else WardrobeZoom=0;
     Customize(Choice,Outfit);
@@ -182,7 +214,7 @@ void ABoroughPawn::SetWardrobeView(ABoroughController* Player,bool Enable)
             WardrobeLight->SetCastShadows(false);
             WardrobeLight->SetLightColor(FLinearColor(1.f,.83f,.68f));
             WardrobeLight->SetAttenuationRadius(295);
-            WardrobeLight->SetIntensity(4600);
+            WardrobeLight->SetSourceRadius(23.f);
             WardrobeLight->RegisterComponent();
         }
         WardrobeLight->SetVisibility(true);
@@ -208,16 +240,20 @@ void ABoroughPawn::UpdateWardrobeView(ABoroughController* Player,float Dt)
     WardrobeFrame=FMath::FInterpTo(WardrobeFrame,WardrobeZoom,Dt,13.f);
     const float T=WardrobeFrame;
     const bool Tall=ShowingCap() && Look<4;
+    const float Crown=ShowingCap() ? 0.f : FMath::SmoothStep(1.f,1.08f,T);
     const float ViewHeight=FMath::Lerp(Tall?276.f:246.f,Tall?91.f:57.f,T);
-    const float Centre=FMath::Lerp(Tall?108.f:94.f,Tall?169.f:163.f,T);
+    const float Centre=FMath::Lerp(Tall?108.f:94.f,Tall?169.f:163.f,T)+1.2f*Crown;
     const double Reach=ViewHeight*.5*Ratio;
     const float Fov=49.f;
-    const FRotator Rotation(-3.+2.*T,GetActorRotation().Yaw+WardrobeAngle,0.);
+    const FRotator Rotation(-3.+2.*T-8.*Crown,GetActorRotation().Yaw+WardrobeAngle,0.);
     Player->SetControlRotation(Rotation);
     Arm->TargetArmLength=Reach/FMath::Tan(FMath::DegreesToRadians(Fov*.5f));
     Arm->SocketOffset=FVector(0,-Reach*.265,0);
     Arm->TargetOffset=FVector(0,0,Centre-91.);
     Camera->SetFieldOfView(Fov);
+    // At portrait range the key light is much closer to the forehead.
+    // Keep detail in the bright cheek and hairline as the camera moves in.
+    WardrobeLight->SetIntensity(FMath::Lerp(4600.f,1840.f,FMath::SmoothStep(.38f,1.f,T)));
     WardrobeLight->SetWorldLocation(GetActorLocation()-Rotation.Vector()*116.f
         +FRotationMatrix(Rotation).GetUnitAxis(EAxis::Y)*63.f+FVector(0,0,112));
 }

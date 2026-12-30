@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Containers/Ticker.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -333,6 +334,19 @@ void ABoroughMode::BeginPlay()
             const auto Old=Hero->Appearance;
             const auto OriginalLook=Hero->Look;
             bOK &= Hero->WardrobeReady();
+            bool bFaces=true;
+            for (const auto& Outfit : Hero->Outfits)
+            {
+                for (const TCHAR* Slot : {TEXT("Skin"),TEXT("Features")})
+                {
+                    bFaces &= Outfit->GetMaterials().ContainsByPredicate([Slot](const FSkeletalMaterial& Material)
+                    {
+                        return Material.MaterialSlotName==FName(Slot) && Material.MaterialInterface!=nullptr;
+                    });
+                }
+            }
+            UE_LOG(LogTemp,Display,TEXT("Borough face surfaces %d"),bFaces);
+            bOK &= bFaces;
             if (bOK)
             {
                 Player->OpenWardrobe();
@@ -346,6 +360,23 @@ void ABoroughMode::BeginPlay()
                 Player->WardrobeKey(EKeys::Escape);
                 bOK &= !Hero->bWardrobe && !Player->Menu.IsValid() && Hero->Appearance==Old && Hero->Look==OriginalLook;
                 Player->OpenWardrobe();
+                // Select all dyed hairstyles starting with a helmet on. The
+                // three meshes must share the fitted, masked strand material.
+                bool HairOK=Hero->HairColour->GetBlendMode()==BLEND_Masked;
+                for (int I=0;I<3;++I)
+                {
+                    Hero->Customize({I,0,(I+3)%4,I,0,true},4);
+                    Hero->Cycle(EWardrobe::Hair,1);
+                    HairOK &= Hero->Headdress->IsVisible() && !Hero->ShowingCap()
+                        && Hero->Headdress->GetSkeletalMeshAsset()==Hero->Headpieces[I]
+                        && Hero->Headdress->GetMaterial(0)==Hero->HairColour.Get()
+                        && Hero->Headdress->LeaderPoseComponent.Get()==Hero->GetMesh()
+                        && Hero->WardrobeZoom>1.f;
+                    Hero->Cycle(EWardrobe::Dye,1);
+                    HairOK &= Hero->Appearance.Dye==I+1;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Borough strand hair, dyes and cap swap %d"),HairOK);
+                bOK &= HairOK;
                 for (int I=0;I<ABoroughPawn::LookCount;++I)
                 {
                     Hero->Customize({2,1,1,2,3,true},I);
@@ -1035,6 +1066,7 @@ void ABoroughPawn::ResetAt(FVector Foot, float Yaw, bool ThroughPortal)
     GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
     LastYaw=Yaw;
     Pivot=HeadYaw=HeadPitch=PivotWeight=PivotPhase=0;
+    Hair=FBoroughHair{};
     HitAge=2;
     HitPower=PullTime=CombatDt=0;
     bZoom=false;
@@ -1230,7 +1262,7 @@ void ABoroughPawn::ReadKeys(APlayerController* PC, float Dt)
     PC->SetControlRotation(Aim);
     if (bInspecting)
     {
-        OrbitDistance=FMath::Clamp(OrbitDistance-32*Wheel,Look==StudyLook || bToll ? 65.f : 175.f,590.f);
+        OrbitDistance=FMath::Clamp(OrbitDistance-32*Wheel,65.f,590.f);
         Arm->TargetArmLength = OrbitDistance;
         Aim=StoredAim;
     }

@@ -1,4 +1,5 @@
 #include "BoroughPlay.h"
+#include "BoroughStills.h"
 #include "BoroughSound.h"
 #include "TollStreet.h"
 #include "Camera/CameraComponent.h"
@@ -80,7 +81,7 @@ void ABoroughMode::TestToll(bool Photos)
     };
     auto Shot=[&](float T,const TCHAR* File)
     {
-        if(Photos) Later(T,[File](){FScreenshotRequest::RequestScreenshot(File,true,false);});
+        if(Photos) BoroughStill(GetWorld(),Later,T,File);
     };
     Later(.5,[this,Pass](){
         UE_LOG(LogTemp,Display,TEXT("Toll opening eye %s blade %s awake %d"),

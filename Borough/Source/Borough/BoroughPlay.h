@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/PlayerController.h"
 #include "Duel.h"
+#include "BoroughPortrait.h"
 #include "BoroughPlay.generated.h"
 
 class UPointLightComponent;
@@ -220,6 +221,7 @@ public:
     static constexpr float LeapSpeed = 478.f, BoundSpeed = 413.f;
     FVector DodgeDirection = FVector::ZeroVector;
     float Gait = 0, Breathing = 0, FallTime = 0, LandingTime = 0;
+    float NockGrip = 0;
     static constexpr float LandingDuration = .225f;
     int32 ResetCount = 0;
 private:
@@ -230,6 +232,9 @@ private:
     UPROPERTY() TObjectPtr<USkeletalMeshComponent> Headdress;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> Complexion;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HairColour;
+    FBoroughHair Hair;
+    FBoroughEyes Eyes;
+    void StepPortrait(float Dt);
     UPROPERTY() TObjectPtr<UPointLightComponent> WardrobeLight;
     bool LoadWardrobe();
     USkeletalMesh* HeadpieceFor(int32 Outfit) const;

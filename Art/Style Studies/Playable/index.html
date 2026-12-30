@@ -41,46 +41,50 @@ footer a{color:var(--sun)}
 <div class="title">
   <h1>The First Toll</h1>
   <nav aria-label="View">
-    <button id="motion" aria-pressed="true" aria-controls="film">In motion</button>
-    <button id="still" aria-pressed="false" aria-controls="compare">Painting vs. game</button>
+    <button id="builds" aria-pressed="true" aria-controls="compare">Before / after</button>
+    <button id="still" aria-pressed="false" aria-controls="compare">Painting / game</button>
+    <button id="motion" aria-pressed="false" aria-controls="film">Earlier clip</button>
   </nav>
 </div>
-<video id="film" aria-label="The Road Duelist fights the Bell Hound in the flooded street. Silent gameplay capture." controls loop playsinline muted preload="metadata" poster="FirstToll.png" src="FirstToll.mp4"></video>
-<div id="compare" hidden>
-  <img src="FirstToll.png" alt="The starting view in the Unreal build">
-  <img id="painting" src="../F%20-%20The%20first%20toll.png" alt="The original painting with the Duelist on the left and Bell Hound on the right">
-  <span class="tag left">Painting</span><span class="tag right">Unreal</span>
+<video id="film" hidden aria-label="The Road Duelist fights the Bell Hound in the flooded street. Silent gameplay capture." controls loop playsinline muted preload="metadata" poster="FirstToll.png" src="FirstToll.mp4"></video>
+<div id="compare">
+  <img src="../Ink/FirstToll.png" alt="The refitted Duelist and Bell Hound in the flooded street with ink shading">
+  <img id="painting" src="FirstToll.png" alt="The earlier opening view">
+  <span class="tag left">Earlier build</span><span class="tag right">New build</span>
   <span id="seam" aria-hidden="true"></span>
   <input type="range" min="0" max="100" value="50" id="wipe" aria-label="Percentage of the original painting visible">
 </div>
-<footer><span id="note">Nine seconds from the playable build · Scripted inputs · Silent</span><a id="file" href="FirstToll.mp4">Open video &#8599;</a></footer>
+<footer><span id="note">Drag the divider or use the arrow keys to compare the opening views.</span><a id="file" href="../Ink/FirstToll.png">Full game frame &#8599;</a></footer>
 </main>
 <script>
 const byId=id=>document.getElementById(id);
 const film=byId('film'), compare=byId('compare'), wipe=byId('wipe');
 let resume=false;
-function view(still){
-  if (still===film.hidden) return;
-  if (still) {resume=!film.paused;film.pause()}
+function view(mode,focus=true){
+  const still=mode!=='motion', art=mode==='still';
+  if (still && !film.hidden) {resume=!film.paused;film.pause()}
   film.hidden=still;compare.hidden=!still;
-  byId('motion').setAttribute('aria-pressed',String(!still));
-  byId('still').setAttribute('aria-pressed',String(still));
-  byId('note').textContent=still?'Drag the divider or use the arrow keys to compare the opening views.':'Nine seconds from the playable build · Scripted inputs · Silent';
+  for (const id of ['builds','still','motion']) byId(id).setAttribute('aria-pressed',String(mode===id));
+  byId('note').textContent=still?'Drag the divider or use the arrow keys to compare the opening views.':'Earlier build · Nine seconds of scripted play · Silent';
   byId('file').textContent=still?'Full game frame ↗':'Open video ↗';
-  byId('file').href=still?'FirstToll.png':'FirstToll.mp4';
-  if(still)wipe.focus({preventScroll:true});
-  else if(resume)film.play().catch(()=>{});
+  byId('file').href=still?'../Ink/FirstToll.png':'FirstToll.mp4';
+  if(still){
+    byId('painting').src=art?'../F%20-%20The%20first%20toll.png':'FirstToll.png';
+    byId('painting').alt=art?'The original painting of the Duelist facing the Bell Hound':'The earlier opening view';
+    document.querySelector('.left').textContent=art?'Painting':'Earlier build';
+    wipe.setAttribute('aria-label',art?'Percentage of the original painting visible':'Percentage of the earlier build visible');
+    if(focus)wipe.focus({preventScroll:true});
+  } else if(resume){resume=false;film.play().catch(()=>{})}
 }
 function slide(){
   compare.style.setProperty('--wipe',wipe.value+'%');
   document.querySelector('.left').hidden=Number(wipe.value)<19;
   document.querySelector('.right').hidden=Number(wipe.value)>81;
 }
-byId('motion').onclick=()=>view(false);
-byId('still').onclick=()=>view(true);
+for(const id of ['builds','still','motion'])byId(id).onclick=()=>view(id);
 wipe.oninput=slide;
 slide();
-if(location.hash==='#compare')view(true);
+view(location.hash==='#compare'?'still':location.hash==='#motion'?'motion':'builds',false);
 </script>
 </body>
 </html>

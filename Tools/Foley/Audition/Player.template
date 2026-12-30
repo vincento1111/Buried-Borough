@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buried Borough • Sword sounds</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ffcc87;--faint:#b4b2ac;--ink:#13171b}
+body{margin:0;background:radial-gradient(ellipse at 70% -30%,#313a42,transparent 65%),#101317;color:#f6eddc;font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+main{width:min(920px,94%);margin:auto;padding:clamp(20px,6vh,70px) 0}
+header{display:flex;align-items:center;gap:12px;letter-spacing:.23em;font-weight:650;font-size:12px;color:var(--gold)}
+h1{font:normal clamp(38px,6vw,60px)/1.1 Georgia,serif;letter-spacing:-.03em;margin:24px 0 8px}
+p{margin:0;color:var(--faint)}
+button{cursor:pointer;color:inherit;background:#232930;border:1px solid #3c434b;border-radius:8px;font:inherit;font-weight:550;padding:11px 16px;touch-action:manipulation}
+button:hover{background:#343e48;border-color:#878e90}
+button:focus-visible,input:focus-visible{outline:3px solid #9ed5ff;outline-offset:2px}
+nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav{margin:24px 0}
+label{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--faint);font-size:14px}
+input{accent-color:var(--gold);width:105px}
+#matrix{display:grid;grid-template-columns:1.04fr repeat(4,1fr);gap:10px;align-items:stretch}
+.head{text-align:center;padding:8px 0;font:24px Georgia,serif}
+small{display:block;color:var(--faint);font:13px/1.5 system-ui,sans-serif;margin-top:5px}
+.row{align-self:center;text-align:left;background:none;border-color:transparent;padding:0 6px;font-size:18px}
+.row small{color:var(--gold)}
+.pad{height:78px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0;color:#bdc7ce}
+.pad svg{width:64%;height:44px}
+.pad[aria-pressed=true]{border-color:#e1ae6f;color:var(--gold);background:#372d24}
+.pad.playing{background:var(--gold);color:var(--ink)}
+footer{margin-top:24px;padding-top:22px;border-top:1px solid #363b40}
+#mix{background:var(--gold);color:#24190e;border-color:var(--gold)}
+#mix:hover{background:#ffe0b6}
+output{flex:1;min-width:210px}
+#status{margin-top:16px;font-size:14px;min-height:24px}
+@media(max-width:620px){
+body{font-size:14px}#matrix{gap:5px}.head,.row{font-size:15px}.row{padding:0}small{font-size:11px}.pad{height:60px;gap:2px;font-size:10px}.pad svg{width:57%}label{margin:0}button{padding:10px}output{flex-basis:100%}}
+</style>
+<main>
+<header><svg width="29" height="32" viewBox="0 0 30 34" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 25h24l-4-6v-6a8 8 0 0 0-16 0v6zM15 5V1m-4 27q4 7 8 0M3 25h24M11 18v-5q0-3 3-4"/></svg>BURIED BOROUGH</header>
+<h1>Sword sounds</h1>
+<p>Pick a waveform in each row. Play your mix to hear a strike land and a second one get blocked.</p>
+<nav><button id="all">▶ Play all four</button><button id="stop">■ Stop</button><label>Volume <input type="range" min="0" max="1" step=".01" value=".6" id="vol"></label></nav>
+<section id="matrix" aria-label="Sword sound choices"></section>
+<footer><output id="choice"></output><button id="mix">▶ Play my mix</button><button id="copy">Copy picks</button></footer>
+<p id="status" role="status">Use the row names to compare one action across all four versions.</p>
+</main>
+<script>
+const data=CLIP_DATA;
+const el=id=>document.getElementById(id),grid=el('matrix'),statusLine=el('status');
+const names=['Original','A','B','C'],labels=['First mix','Tight','Heavy','Bright'],rows=['Swing','Hit','Block'],pick=[3,2,3];
+const wavs=data.map(set=>set.map(s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))));
+const pads=[[],[],[]];
+let ctx,master,bank,active=[],timers=[],serial=0;
+function plot(bytes){
+ const x=new Int16Array(bytes.buffer,44),pts=[];
+ let peak=1;
+ for(let i=0;i<42;i++){
+  let a=0;
+  for(let k=Math.floor(i*x.length/42);k<Math.floor((i+1)*x.length/42);k++)a=Math.max(a,Math.abs(x[k]));
+  peak=Math.max(peak,a);pts.push(a);
+ }
+ const bars=pts.map((a,i)=>{const h=1+19*Math.sqrt(a/peak);return 'M'+(i*3+1)+' '+(22-h)+'v'+2*h}).join(' ');
+ return '<svg viewBox="0 0 126 44" aria-hidden="true"><path stroke="currentColor" stroke-width="1.8" d="'+bars+'"/></svg>';
+}
+function update(){
+ el('choice').textContent=rows.map((n,j)=>n+' '+names[pick[j]]).join(' · ');
+ pads.forEach((row,j)=>row.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===pick[j]))));
+}
+function stop(){
+ serial++;
+ active.forEach(s=>s.stop());active=[];
+ timers.forEach(clearTimeout);timers=[];
+ pads.flat().forEach(b=>b.classList.remove('playing'));
+ statusLine.textContent='Ready';
+}
+async function play(events){
+ stop();const token=serial;
+ try{
+  if(!ctx){
+   ctx=new AudioContext();master=ctx.createGain();master.connect(ctx.destination);
+   bank=Promise.all(wavs.flat().map(b=>ctx.decodeAudioData(b.buffer.slice(0))));
+  }
+  await ctx.resume();const clips=await bank;
+  if(token!==serial)return;
+  master.gain.value=+el('vol').value;
+  const start=ctx.currentTime+.03;
+  let end=0;
+  for(const [t,i,j,g=1] of events){
+   const s=ctx.createBufferSource(),gain=ctx.createGain(),pad=pads[j][i];
+   s.buffer=clips[3*i+j];gain.gain.value=g;s.connect(gain);gain.connect(master);
+   s.start(start+t);active.push(s);
+   timers.push(setTimeout(()=>{pad.classList.add('playing');statusLine.textContent=names[i]+' • '+rows[j]},30+t*1000));
+   const finish=t+Math.max(.26,s.buffer.duration);
+   timers.push(setTimeout(()=>pad.classList.remove('playing'),30+finish*1000));
+   end=Math.max(end,finish);
+  }
+  timers.push(setTimeout(()=>{statusLine.textContent='Ready';active=[]},80+end*1000));
+ }catch(e){statusLine.textContent='Audio unavailable. Open this page in Edge or Chrome, or play Sword-Comparison.wav.'}
+}
+grid.append(document.createElement('div'));
+names.forEach((name,i)=>{
+ const b=document.createElement('div');b.className='head';b.innerHTML=name+'<small>'+labels[i]+'</small>';grid.append(b);
+});
+rows.forEach((row,j)=>{
+ const b=document.createElement('button');b.className='row';b.innerHTML=row+'<small>▶ Compare</small>';
+ b.onclick=()=>play(names.map((_,i)=>[i*.9,i,j]));grid.append(b);
+ names.forEach((name,i)=>{
+  const p=document.createElement('button');pads[j].push(p);p.className='pad';p.innerHTML='▶'+plot(wavs[i][j]);
+  p.setAttribute('aria-label',row+' '+name);p.title=row+' • '+name;
+  p.onclick=()=>{pick[j]=i;update();play([[0,i,j]])};grid.append(p);
+ });
+});
+update();
+el('all').onclick=()=>play(names.flatMap((_,i)=>rows.map((_,j)=>[i*3+.18+j*.86,i,j])));
+el('mix').onclick=()=>play([[0,pick[0],0,.55],[.13,pick[1],1],[.72,pick[0],0,.55],[.85,pick[2],2]]);
+el('vol').oninput=e=>{if(master)master.gain.setTargetAtTime(+e.target.value,ctx.currentTime,.01)};
+el('stop').onclick=stop;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(el('choice').textContent);statusLine.textContent='Picks copied. Paste them into chat.'}
+ catch{const range=document.createRange();range.selectNodeContents(el('choice'));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);statusLine.textContent='Press Ctrl+C to copy your picks.'}
+};
+</script>
+</html>

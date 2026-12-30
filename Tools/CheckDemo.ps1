@@ -1,10 +1,12 @@
 # Run the packaged combat checks without drawing frames or opening an audio device.
 param(
-    [string]$Stage = 'E:\BoroughDemo\Wardrobe',
+    [string]$Stage = 'E:\BoroughDemo\Ink',
     [int[]]$Rates = @(30,60,120,144,240),
     [switch]$FirstToll,
     [switch]$GaitTest,
     [switch]$GaitPreview,
+    [switch]$HeadPreview,
+    [switch]$PortraitFilm,
     [int]$SoftwareAdapter=-1,
     [switch]$TollPreview,
     [switch]$TollFilm
@@ -31,13 +33,55 @@ function Test-PreviewAvailable {
 }
 function Get-StillOptions {
     if ($SoftwareAdapter -lt 0) {return @('-ResX=1920','-ResY=1080')}
-    return @('-AllowSoftwareRendering',"-graphicsadapter=$SoftwareAdapter",'-ResX=1280','-ResY=720',
+    return @('-AllowSoftwareRendering','-NoTextureStreaming',"-graphicsadapter=$SoftwareAdapter",'-ResX=1280','-ResY=720','-SparseStills',
         '-ExecCmds="r.Shadow.MaxResolution 512,r.Shadow.MaxCSMResolution 512,r.SSR.Quality 1"')
 }
 function Confirm-StillAdapter([string]$Log) {
     if ($SoftwareAdapter -ge 0 -and !(Select-String -Path $Log -Pattern 'LogRHI:.*Name: Microsoft Basic Render Driver' -Quiet)) {
         throw "Software renderer unavailable. Check $Log"
     }
+}
+if ($PortraitFilm) {
+    if (Get-Process Hearthstone,Borough -ErrorAction SilentlyContinue) {Write-Output 'Skipping film while a game is running.'; return}
+    $saved=Join-Path $folder 'Borough\Saved'
+    $log=Join-Path $saved 'Logs\PortraitFilm.log'
+    $frames=Join-Path $saved 'Screenshots\Windows'
+    $flags=@('-PortraitFilm','-GaitTest','-GaitPreview','-unattended','-nosound','-nosplash','-UseFixedTimeStep',
+        '-fps=30','-log=PortraitFilm.log','-windowed','-d3d11','-RenderOffscreen','-ForceRes','-ResX=1280','-ResY=720','-NoTextureStreaming')
+    $start=Get-Date
+    $p=Start-Process -FilePath $exe -WorkingDirectory $folder -WindowStyle Hidden -ArgumentList $flags -Wait -PassThru
+    if ($p.ExitCode -ne 0 -or (Get-Item $log).LastWriteTime -lt $start -or
+        (Select-String -Path $log -Pattern 'Error: |Failed to compile Material|Missing cached shadermap' -Quiet)) {
+        throw "Portrait capture failed. See $log"
+    }
+    for ($i=0;$i -lt 225;$i++) {
+        $image=Get-Item (Join-Path $frames ('Portrait{0:D4}.png' -f $i))
+        if ($image.LastWriteTime -lt $start) {throw "Stale portrait frame $i"}
+    }
+    $env:OPENBLAS_NUM_THREADS='1'
+    & 'D:\BoroughTools\blend\Scripts\python.exe' -u (Join-Path $PSScriptRoot 'TollTake.py') -Portrait $frames
+    if ($LASTEXITCODE) {throw 'Could not encode the portrait'}
+    return
+}
+if ($HeadPreview) {
+    if (!(Test-PreviewAvailable)) {Write-Output 'Skipping 3D preview while a game is running.'; return}
+    $saved=Join-Path $folder 'Borough\Saved'
+    $log=Join-Path $saved 'Logs\HeadPreview.log'
+    $flags=@('-HeadPreview','-GaitTest','-GaitPreview','-unattended','-nosound','-nosplash','-UseFixedTimeStep',
+        '-fps=30','-log=HeadPreview.log','-windowed','-d3d11','-RenderOffscreen','-ForceRes')+(Get-StillOptions)
+    $start=Get-Date
+    $p=Start-Process -FilePath $exe -WorkingDirectory $folder -WindowStyle Hidden -ArgumentList $flags -Wait -PassThru
+    if ($p.ExitCode -ne 0 -or (Get-Item $log).LastWriteTime -lt $start -or
+        (Select-String -Path $log -Pattern 'Error: |Failed to compile Material|Missing cached shadermap' -Quiet)) {
+        throw "Head preview failed. See $log"
+    }
+    Confirm-StillAdapter $log
+    foreach ($shot in 'HeadMarket','HeadProfile','HeadBack') {
+        $image=Get-Item (Join-Path $saved "Screenshots\Windows\$shot.png")
+        if ($image.LastWriteTime -lt $start) {throw "Capture failed $shot"}
+        Write-Output $image.FullName
+    }
+    return
 }
 if ($GaitTest -or $GaitPreview) {
     $saved=Join-Path $folder 'Borough\Saved'
@@ -47,7 +91,7 @@ if ($GaitTest -or $GaitPreview) {
     }
     if ($GaitPreview) { $Rates=@(30) }
     foreach($hz in $Rates) {
-        $name="Gaits$hz.log"
+        $name=if ($GaitPreview) {"GaitPreview$hz.log"} else {"Gaits$hz.log"}
         $flags=@('-GaitTest','-unattended','-nosound','-nosplash','-UseFixedTimeStep',"-fps=$hz","-log=$name")
         if ($GaitPreview) {
             $flags+=@('-GaitPreview','-windowed','-d3d11','-RenderOffscreen','-ForceRes')+(Get-StillOptions)
@@ -63,7 +107,8 @@ if ($GaitTest -or $GaitPreview) {
         }
         if ($GaitPreview) {
             Confirm-StillAdapter $log
-            foreach ($shot in 'MarketWalk','InkHints','Veil','Riser','Archer','SwordHand','Stroll') {
+            foreach ($shot in 'MarketWalk','InkHints','Veil','Riser','Archer','BowDraw','SwordHand','Stroll',
+                'DuelistBack','SwordRun','BareGrip','HammerGrip','AxeCarry','LooseHand') {
                 if ((Get-Item (Join-Path $saved "Screenshots\Windows\$shot.png")).LastWriteTime -lt $start) {throw "Capture failed $shot"}
             }
         }

@@ -1,5 +1,5 @@
 param(
-  [ValidateSet('Model','Hound','Hero','Import','Paint','All')][string]$Pass='All',
+  [ValidateSet('Model','Hound','Hero','Import','Paint','All','Refit')][string]$Pass='All',
   [string]$EngineRoot='D:\Epic Games\UE_5.7'
 )
 $ErrorActionPreference='Stop'
@@ -11,10 +11,12 @@ if ($env:BOROUGH_LIMITED -ne '1') {
 $project=Join-Path (Split-Path $tools -Parent) 'Borough\Borough.uproject'
 $env:OPENBLAS_NUM_THREADS='1'
 if ($Pass -notin 'Import','Paint') {
-  & 'D:\BoroughTools\blend\Scripts\python.exe' -u (Join-Path $PSScriptRoot 'Toll.py') $Pass
+  $piece=if ($Pass -eq 'Refit') {'Hero'} else {$Pass}
+  & 'D:\BoroughTools\blend\Scripts\python.exe' -u (Join-Path $PSScriptRoot 'Toll.py') $piece
   if ($LASTEXITCODE) {throw 'Toll geometry export failed'}
 }
-if ($Pass -in 'All','Import','Paint') {
+if ($Pass -in 'All','Import','Paint','Refit') {
+  $env:TOLL_HERO_ONLY=if ($Pass -eq 'Refit') {'1'} else {'0'}
   $env:TOLL_MATERIALS_ONLY=if($Pass -eq 'Paint'){'1'}else{'0'}
   if (Test-Path 'D:\BoroughTools') { [Environment]::SetEnvironmentVariable('UE-LocalDataCachePath','D:\BoroughTools\DerivedDataCache','Process') }
   $script=Join-Path $PSScriptRoot 'ImportToll.py'

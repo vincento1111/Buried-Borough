@@ -1,5 +1,5 @@
 # Publish one packaged, checked build to the two playtest entry points.
-param([string]$Stage='E:\BoroughDemo\Ink')
+param([string]$Stage='E:\BoroughDemo\Ink',[switch]$SideBySide)
 $ErrorActionPreference='Stop'
 if ($env:BOROUGH_LIMITED -ne '1') {
     & (Join-Path $PSScriptRoot 'RunLimited.ps1') -File $PSCommandPath -Parameters $PSBoundParameters
@@ -15,7 +15,23 @@ foreach ($pair in @(@('CombatCheck144.log','Borough smoke PASS'),@('FirstTollTes
         throw "Missing passing check $log"
     }
 }
+if ($SideBySide) {
+    # Keep the older, running market session exactly where it is. Carry
+    # preferences across once, after automated playtests on the new build.
+    $current=Join-Path $Stage 'Windows'
+    if (Get-Process Borough -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$current\*" }) {throw 'Test build still running'}
+    $baseline='E:\BoroughDemo\Wardrobe\Windows\Borough\Saved\Config\Windows\GameUserSettings.ini'
+    $preferences=Join-Path $current 'Borough\Saved\Config\Windows'
+    $marker=Join-Path $preferences 'WardrobeSettingsCopied.txt'
+    if ((Test-Path $baseline) -and !(Test-Path $marker)) {
+        New-Item -ItemType Directory -Path $preferences -Force | Out-Null
+        Copy-Item -LiteralPath $baseline -Destination $preferences -Force
+        Set-Content -LiteralPath $marker -Value (Get-Date -Format o)
+        Write-Output "Preserved market preferences in $current"
+    }
+}
 foreach ($name in 'FirstToll','Wardrobe') {
+    if ($SideBySide -and $name -eq 'Wardrobe') {continue}
     $live="E:\BoroughDemo\$name\Windows"
     if (Get-Process Borough -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$live\*" }) {
         Write-Output "Running instance left intact at $live"

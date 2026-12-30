@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buried Borough • Voice auditions</title>
+<style>
+:root{color-scheme:dark;--amber:#ffd399;--dim:#b3b4b1;--bg:#111417;--line:#373c42}
+*{box-sizing:border-box}
+body{margin:0;color:#f8f2e7;background:radial-gradient(ellipse at 50% -30%,#353b43,transparent 65%),var(--bg);font:16px/1.45 system-ui,sans-serif;min-height:100vh}
+main{width:min(1080px,94%);margin:auto;padding:clamp(20px,4vh,58px) 0}
+header,nav,footer,.title,.pick,.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{color:var(--amber);text-transform:uppercase;letter-spacing:.21em;font-size:12px;font-weight:650}
+h1,h2{font:normal clamp(38px,5vw,56px)/1.1 Georgia,serif;letter-spacing:-.03em;margin:19px 0 6px}
+p{margin:0;color:var(--dim)}
+nav{margin:20px 0 24px}
+button{color:inherit;background:#262c32;border:1px solid #44494d;border-radius:7px;cursor:pointer;font:550 14px/1.3 system-ui,sans-serif;padding:10px 13px;touch-action:manipulation}
+button:hover{background:#363e45;border-color:#90999d}
+button:focus-visible,input:focus-visible{outline:3px solid #90ccef;outline-offset:3px}
+#progress{color:var(--amber);font-size:14px}
+label{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:14px;color:var(--dim)}
+input{accent-color:var(--amber);width:100px}
+#cast{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+section{--c:#ffb29c;background:#1a1e22;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+section+section{--c:#a4d6ca}
+.title{padding:18px 18px 10px;justify-content:space-between}
+h2{font-size:29px;color:var(--c);margin:0}
+.compare{display:flex;gap:8px;padding:4px 18px 16px}
+.compare button{padding:8px 10px;font-size:13px;border:0;color:var(--c);background:#262a2e}
+.compare button:hover{background:#373e44}
+.line{display:grid;grid-template-columns:1fr 1fr 1fr 42px;gap:8px;padding:12px 17px;border-top:1px solid var(--line);align-items:center}
+.line strong{color:var(--c);letter-spacing:.05em}
+.line>div{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;font-size:16px}
+.line span{margin-left:auto;color:var(--dim);font-size:13px}
+.line button{padding:9px 3px}
+button.star{font-size:19px;padding:6px;background:transparent;color:var(--dim)}
+button[aria-pressed=true]{color:var(--amber);background:#423325;border-color:#bb9261}
+button.live{background:var(--c);color:#171a1c}
+footer{padding:20px 0 12px;justify-content:space-between}
+output{color:var(--amber)}
+button:disabled{opacity:.42;cursor:default}
+#copy{background:var(--amber);color:#281c14}
+details{border-top:1px solid var(--line);padding:14px 0;color:var(--dim);font-size:14px}
+summary{cursor:pointer;color:#eee}details p{margin:10px 0}
+@media(max-width:820px){#cast{grid-template-columns:1fr;gap:16px}main{max-width:575px}label{margin:0}#progress{order:3;flex-basis:100%}.line{padding:12px}.title{padding:15px 12px 9px}.compare{padding:4px 12px 16px}.line button{font-size:13px}.line>div{font-size:15px}button.star{font-size:18px}}
+</style></head>
+<body><main>
+<header><svg width="26" height="28" viewBox="0 0 30 34" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 25h24l-4-6v-6a8 8 0 0 0-16 0v6zM15 5V1m-4 27q4 7 8 0M3 25h24M11 18v-5q0-3 3-4"/></svg>Buried Borough</header>
+<h1>Voice auditions</h1>
+<p>Play a line or compare all four voices. Star as many favorites as you like, then copy your picks into chat.</p>
+<nav><button id="all">▶ Play all eight</button><button id="stop">■ Stop</button><div id="progress" role="status">Ready</div><label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".65"></label></nav>
+<div id="cast"></div>
+<footer><div class="pick">Favorites <output id="summary"></output></div><div class="actions"><button id="listen">▶ Play favorites</button><button id="copy">Copy picks</button></div></footer>
+<details><summary>Read the audition lines</summary>
+<p>Enemies • “Your coin or your bones!”<br>“Cut them off! Don’t let them reach the bell!”</p>
+<p>Bell Market • “Still breathing? Good. I’ve got something for you.”<br>“When that bell rings twice, don’t look back.”</p></details>
+</main>
+<script>
+const data=AUDIO_DATA;
+const el=id=>document.getElementById(id),keys=Object.keys(data),stars={},buttons={},storeKey='Borough-voices-v1';
+const styles=['Forceful raider','Cold commander','Quick highwaywoman','Stern captain','Weathered shopkeeper','Upbeat vendor','Hushed healer','Calm elder'];
+const groups=[['E','Enemies','Threat','Order'],['T','Bell Market','Greeting','Warning']];
+const picks=new Set();
+try{for(const k of JSON.parse(localStorage.getItem(storeKey)||'[]'))if(keys.includes(k))picks.add(k)}catch{}
+const statusText=s=>el('progress').textContent=s;
+let ctx,master,sources=[],timers=[],run=0;
+const cache=new Map();
+function stop(){
+ run++;
+ timers.forEach(clearTimeout);timers=[];
+ for(const a of sources){try{a.stop()}catch{}}
+ sources=[];document.querySelectorAll('.live').forEach(b=>b.classList.remove('live'));
+ statusText('Ready');
+}
+function decode(key,j){
+ const id=key+j;
+ if(!cache.has(id)){
+  const bytes=Uint8Array.from(atob(data[key][j]),c=>c.charCodeAt(0));
+  cache.set(id,ctx.decodeAudioData(bytes.buffer));
+ }
+ return cache.get(id);
+}
+async function play(list,part=-1){
+ stop();const token=run;
+ try{
+  if(!ctx){ctx=new AudioContext();master=ctx.createGain();master.connect(ctx.destination)}
+  await ctx.resume();
+  const events=list.flatMap(k=>(part<0?[0,1]:[part]).map(j=>[k,j]));
+  const clips=await Promise.all(events.map(([k,j])=>decode(k,j)));
+  if(token!==run)return;
+  master.gain.value=+el('vol').value;
+  let delay=.035;
+  const time=ctx.currentTime;
+  events.forEach(([k,j],i)=>{
+    const a=ctx.createBufferSource(),btn=buttons[k][j];
+    a.buffer=clips[i];a.connect(master);sources.push(a);a.start(time+delay);
+    timers.push(setTimeout(()=>{btn.classList.add('live');statusText(k+' • '+styles[keys.indexOf(k)]+' · '+btn.dataset.line)},delay*1000));
+    delay+=a.buffer.duration;
+    timers.push(setTimeout(()=>btn.classList.remove('live'),delay*1000));
+    delay+=(events[i+1]?.[0]===k ? .22 : .60);
+  });
+  timers.push(setTimeout(()=>{sources=[];statusText('Ready')},(delay-.55)*1000));
+ }catch{if(token===run)statusText('Open this file in Chrome or Edge to play audio.')}
+}
+function refresh(){
+ for(const k of keys){
+  stars[k].textContent=picks.has(k)?'★':'☆';stars[k].setAttribute('aria-pressed',String(picks.has(k)));
+ }
+ el('summary').textContent=keys.filter(k=>picks.has(k)).join(', ')||'None selected';
+ el('copy').disabled=el('listen').disabled=!picks.size;
+}
+function make(parent,tag,cls=''){
+ const e=document.createElement(tag);e.className=cls;parent.append(e);return e;
+}
+function button(parent,label,fn,desc){
+ const b=make(parent,'button');b.textContent=label;b.onclick=fn;
+ if(desc)b.setAttribute('aria-label',desc);return b;
+}
+for(const [prefix,title,first,second] of groups){
+ const set=keys.filter(k=>k[0]===prefix),section=make(el('cast'),'section'),head=make(section,'div','title');
+ make(head,'h2').textContent=title;
+ button(head,'▶ Play four',()=>play(set),'Play all '+title+' voices');
+ const compare=make(section,'div','compare');
+ [first,second].forEach((label,j)=>button(compare,'▶ Compare '+label.toLowerCase()+'s',()=>play(set,j)));
+ set.forEach((k,i)=>{
+  const row=make(section,'div','line'),name=make(row,'div');
+  make(name,'strong').textContent=k;name.append(styles[keys.indexOf(k)]);make(name,'span').textContent=i<2?'Male':'Female';
+  buttons[k]=[first,second].map((label,j)=>{
+   const b=button(row,'▶ '+label,()=>play([k],j),k+' '+label);b.dataset.line=label;return b;
+  });
+  button(row,'▶ Both',()=>play([k]),'Play both lines for '+k);
+  stars[k]=button(row,'☆',()=>{
+   if(picks.has(k))picks.delete(k);else picks.add(k);
+   try{localStorage.setItem(storeKey,JSON.stringify([...picks]))}catch{}
+   refresh();
+  },'Favorite '+k);
+  stars[k].className='star';
+ });
+}
+el('all').onclick=()=>play(keys);
+el('stop').onclick=stop;
+el('listen').onclick=()=>play(keys.filter(k=>picks.has(k)));
+el('vol').oninput=e=>{if(master)master.gain.setTargetAtTime(+e.target.value,ctx.currentTime,.015)};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText('My Buried Borough voice picks are '+el('summary').textContent+'.');statusText('Copied. Paste your picks into chat.')}
+ catch{const range=document.createRange();range.selectNodeContents(el('summary'));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);statusText('Press Ctrl+C to copy.')}
+};
+refresh();
+</script></body></html>

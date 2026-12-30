@@ -19,13 +19,17 @@ float3 ny=SceneTextureLookup(uv+dy,PPI_WorldNormal,false).xyz;
 float crease=smoothstep(.28,.92,1.-min(dot(n,nx),dot(n,ny)))*saturate(dot(n,n));
 float fog=1.-smoothstep(530.,2920.,nearest);
 float stroke=max(edge*(z<nearest+2.?.72:.93),crease*.46*fog)*fog;
+// In a portrait a pixel can cover a single filament. Use the foreground
+// depth on both sides so a strand doesn't also outline the wall behind it.
+float distanceMix=smoothstep(121.,223.,nearest);
+stroke*=lerp(.055,1.,distanceMix);
 // Group nearby values into broad, softly broken planes. Preserve bright
 // emissive glints and the colour of the shafts of light in the square.
 float3 paint=max(0.,Lit.rgb);
 float y=dot(paint,float3(.213,.715,.072));
 float stops=log2(max(.0002,y))*1.28;
 float grouped=floor(stops)+smoothstep(.32,.68,frac(stops));
-float tone=exp2((grouped-stops)*.54);
+float tone=exp2((grouped-stops)*lerp(.096,.54,distanceMix));
 float shade=smoothstep(.016,.36,y);
 paint=paint*lerp(tone,1.,smoothstep(.57,2.,y))*lerp(float3(.84,.9,1.05),float3(1.055,1.012,.968),shade);
 paint+=float3(.002,.003,.006)*(1.-shade);

@@ -6,6 +6,7 @@ param(
     [switch]$TollTest,
     [switch]$GaitTest,
     [switch]$BuildOnly,
+    [switch]$ImportSwordAudio,
     [int[]]$Rates = @(144)
 )
 $ErrorActionPreference = 'Stop'
@@ -24,7 +25,7 @@ if (Test-Path 'D:\BoroughTools') {
 
 function Invoke-BoroughCheck([string]$Name, [string[]]$Flags, [string]$Expected) {
     $log = Join-Path $root "Borough\Saved\Logs\Borough$Name.log"
-    $audio = if ($Name -eq 'API') { @('-AllowCommandletAudio', '-DeterministicAudio', '-audiomixer') } else { @('-nosound') }
+    $audio = if ($Name -in 'API','SwordAudio') { @('-AllowCommandletAudio', '-DeterministicAudio', '-audiomixer') } else { @('-nosound') }
     # Avoid renaming a cached discovery file while the synced workspace has it open.
     $options = @(('"' + $project + '"'),'-NoAssetRegistryCache') + $Flags + $audio + @(
         '-unattended', '-nosplash', '-NoP4', '-NoLiveCoding', $env:BOROUGH_SHADER_BUDGET, "-log=Borough$Name.log"
@@ -64,6 +65,10 @@ if (!$BuildOnly) {
 & $build BoroughEditor Win64 Development $project -WaitMutex -NoHotReloadFromIDE -NoUBA -MaxParallelActions=1
 if ($LASTEXITCODE) { throw 'Unreal build failed' }
 if ($BuildOnly) { return }
+if ($ImportSwordAudio) {
+    $import = Join-Path $root 'Tools\Foley\ImportIron.py'
+    Invoke-BoroughCheck 'SwordAudio' @('-nullrhi', '-run=pythonscript', ('-script="' + $import + '"'), '-BoroughSwordOnly') 'Borough Iron sound import PASS 7'
+}
 if ($GaitTest) {
     foreach($hz in $Rates) {
         Invoke-BoroughCheck "Gaits$hz" @('-game','-GaitTest','-nullrhi','-UseFixedTimeStep',"-fps=$hz") 'Gait test PASS'
