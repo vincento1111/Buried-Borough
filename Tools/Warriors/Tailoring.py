@@ -190,3 +190,119 @@ def neckcloth():
         for sign in (-1,1):
             cord(oxblood,C,[tail(sign,i/25) for i in range(26)],.12)
 
+def doublet():
+    # Keep one continuous padded body under the buckled breast panels.
+    bust(4,twill)
+    # Centre insert below the plastron. Shoulder straps and lapped side panels
+    # are cut on the same form as the mail.
+    form=[V(p) for p in [(94,17.9,12.9),(101,17.35,12.42),(111,16.9,11.98),
+          (120,18.,12.43),(129,20.06,13.89),(135,20.86,14.61),(141,21.03,12.12),
+          (145,18.55,9.82),(149,12.1,8.35)]]
+    def shell(a,h,d=0):
+        i=next((i for i in range(len(form)-1) if h<form[i+1].x),len(form)-2)
+        f=min(1.,max(0.,(h-form[i].x)/(form[i+1].x-form[i].x)))
+        _,x,y=spline(form,i+f)
+        v=cos(a)
+        y+=max(v,0)*(.63*swell(h,133,6)*swell(abs(a),.48,.31))
+        return V(((x+d)*sin(a),-(y+d)*v,h))
+    def lining(u,t,b=0):return shell(.46*u,95+t*31,b)
+    panel_grid(gunmetal,torso,[[lining(i/12,t/22) for i in range(-12,13)] for t in range(23)])
+    for s in (-1,1):
+        def panel(u,t,b=0):
+            a=s*(.247+.141*t+u*1.56)
+            d=.41+.095*sin(pi*t*3+2*u)+.27*(.5-.5*cos(16*u*pi))**.45
+            return shell(a,97+t*30,d+b)
+        faced(lagoon,torso,panel,[i/42 for i in range(43)],[i/16 for i in range(17)],.43,flip=s<0)
+        cord(cuir,torso,[panel(0,t/24,.06) for t in range(25)],.31)
+        stitchline(torso,lambda t:panel(.021,t,.06),25,faded,.06)
+        for u in (.125,.375,.625):
+            cord(storm,torso,[panel(u,t/18,.07) for t in range(19)],.089)
+        for i in range(3):
+            z=107.65+i*4.68
+            p=panel(.014,(z-97)/30,.15)
+            band=[V((s*.48,-(12.43+.08*i),z)),V((s*2.7,-12.66,z)),p]
+            cord(cuir,torso,band,.31)
+            disc(brass,torso,p,(0,-1,0),.42,.43,10)
+            ball(aurum,torso,p+V((0,-.22,0)),.19)
+            ball(gold,torso,band[0],.46)
+    # A scalloped breastpiece sits a finger's breadth above the fitted sides.
+    def chest(u,t,b=0):
+        a=u*(1.99-.38*t)
+        hem=120.65+3.46*sin(a)**2-1.24*swell(a,0,.32)
+        h=hem+(146.7-hem)*t
+        d=1.04+.36*sin(pi*t)+.18*swell(u,0,.064)-.48*ease((t-.72)/.28)+b
+        return shell(a,h,d)
+    faced(lagoon,torso,chest,[i/36 for i in range(-36,37)],[i/19 for i in range(20)],.65)
+    for t,col,r in [(0,darkrim,.32),(.032,cuir,.17),(.093,brass,.085)]:
+        cord(col,torso,[chest(i/40,t,.05) for i in range(-40,41)],r)
+    stitchline(torso,lambda u:chest(2*u-1,.059,.096),63,faded,.056)
+    for s in (-1,1):
+        def tab(u,t,b=0):
+            return chest(s*(.19+.23*t+.092*u),t,.33+.12*sin(pi*u)+b)
+        faced(peytral,torso,tab,[0,.12,.43,.85,1],[i/24 for i in range(25)],.36,flip=s<0)
+        cord(welt,torso,[tab(1,i/24,.055) for i in range(25)],.15)
+        stitchline(torso,lambda t:tab(.15,t,.08),22,faded,.064)
+        for t in (.11,.38,.72):ball(brass,torso,tab(.48,t,.094),.31)
+    # Follow the ribcage all the way round the flank. The raised buckle and
+    # keeper are seated on this same surface, including under build morphs.
+    def strap(t,q,lift=0):
+        h=101.2+t*44.6-.61*q
+        a=-1.05+1.98*t+.055*q+.23*sin(t*tau-.64)*(.37-t)
+        d=1.47+.93*ease((h-115)/6)-.045*q*q
+        return shell(a,h,d+lift)
+    crossbelt(mount=strap)
+    stamp(C,(-12.93,-12.57,140.5),(-.54,-1,.21),2.52)
+
+def split_skirts():
+    # Short front facings part over the moving thigh. A vent at the back
+    # lets the longer panels trail behind the legs without sealing the slit.
+    for s in (-1,1):
+        for front in (False,True):
+            leg='thigh_'+('l' if s>0 else 'r')
+            def weight(p):return mix(P,leg,ease((96-p.z)/(31 if front else 56))*.87)
+            def cut(u,t,bias=0):
+                a=.03+1.655*u+.32*t*(1-u)+.36*t*t*(1-u) if front else pi-.025-1.56*u-.14*t
+                bottom=(65+3.1*s+9*u+3.7*sin(u*pi)) if front else (39+14.1*u+4.1*sin(3.91*u))
+                z=99+(bottom-99)*t+1.2*sin(3*pi*u+.61*s)*t**3
+                fold=(.76*sin(12*u+2*t)+.44*sin(23*u-1.2*t)+.52*cos(7*u-.62*t))*sin(t*2.1)
+                r=fold+bias+(0 if front else -.72)
+                return V((s*(19.24+5.73*t+2.18*sin(pi*t)+r)*sin(a),
+                          -(14.39+5.52*t+2.1*sin(pi*t)+r)*cos(a),z))
+            faced(twill if front else storm,weight,cut,[i/22 for i in range(23)],[i/18 for i in range(19)],.37,damask,front==(s>0))
+            for u in (0,1):
+                cord(cuir,weight,[cut(u,i/28,.009) for i in range(29)],.236)
+                stitchline(weight,lambda t:cut(.025 if u==0 else .976,t,.076),28,faded,.055)
+            for t,col,w in [(1,darkrim,.27),(.968,gold,.115),(.91,lagoon,.34)]:
+                cord(col,weight,[cut(i/32,t,.128) for i in range(33)],w)
+
+def knees():
+    for s,a in [(1,'l'),(-1,'r')]:
+        thigh='thigh_'+a
+        x=s*10
+        def weight(p):return mix('shin_'+a,thigh,(p.z-44.5)/12)
+        def kneecap(u,t,bias=0):
+            z=43.37+3.11*abs(u)**1.39+(12.46-4.77*u*u)*t
+            angle=u*1.19
+            d=.47*sin(pi*t)+.32*swell(u,0,.218)+bias
+            return V((x+(6.91+d)*sin(angle),-.4-(7.94+d)*cos(angle),z))
+        faced(peytral,weight,kneecap,[i/14 for i in range(-14,15)],[i/10 for i in range(11)],.65)
+        for t in (0,1):
+            cord(welt,weight,[kneecap(i/16,t,.14) for i in range(-16,17)],.201)
+        for u in (-1,1):
+            cord(brass,weight,[kneecap(u,t/10,.017) for t in range(11)],.141)
+            for t in (.18,.82):ball(gold,weight,kneecap(u*.88,t,.127),.27)
+        stamp(weight,kneecap(0,.5,.13),(0,-1,.08),1.67)
+        def garter(t,b=0):
+            angle=tau*t
+            return V((x+(8.83+b)*sin(angle),-.6-(10.61+b)*cos(angle),69.41+.84*s*sin(angle)))
+        def loop(t,d,h):
+            p=garter(t,d)
+            p.x=x+(p.x-x)*(.96+.076*ease(sin(t*tau)*s))
+            p.z+=h
+            return p
+        rings(cuir,thigh,[[loop(i/48,b,h) for i in range(48)] for b,h in
+            [(-.56,-1.47),(.03,-1.45),(.16,-1.3),(.22,.74),(.22,1.3),(.05,1.45),(-.56,1.47)]],False)
+        for h in [-1.12,1.12]:
+            stitchline(thigh,lambda t:loop(t,.25,h),41,faded,.078)
+        for t in (.105,.176):ball(gold,thigh,loop(t*s,.18,0),.42)
+
